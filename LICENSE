@@ -19,3 +19,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+-------------------------------------------------------------------------------
+Third-party code
+
+Friends includes a port of the Mutable Instruments Beads reverb by Emilie
+Gillet, used under the MIT License (src/beads_reverb.h). Details: VENDORED.md
+and the notice at the top of that file. The Fira Sans fonts in design/fonts are
+under the SIL Open Font License (design/fonts/OFL.txt).

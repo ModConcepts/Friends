@@ -1,0 +1,10 @@
+# built output (./build.sh makes these again)
+build/
+dist/
+skins/
+.sdk-tools/
+__pycache__/
+*.pyc
+*.wav
+.DS_Store
+*.zip

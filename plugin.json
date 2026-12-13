@@ -1,0 +1,17 @@
+{
+  "name": "Friends",
+  "manufacturer": "ModConcepts",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "FrnD",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/friends-arm32.so",
+  "file64": "VST/friends-arm64.so",
+  "description": "Two circuit-modelled CEM3340-style oscillators with cross and thru-zero FM, sync and a transistor wavefolder, a circuit-modelled SEM or Wasp filter, a YuSynth-style discrete VCA, a Mimeophon-inspired stereo echo with Beads' reverb, four function generators, eight phase-shifted sines and a prime-rhythm melodic sequencer that plays paraphonic chords. 44 presets.",
+  "author": "ModConcepts",
+  "url": "https://github.com/ModConcepts/Friends",
+  "license": "MIT"
+}
