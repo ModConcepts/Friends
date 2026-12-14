@@ -17,7 +17,7 @@ Friends is free and open source (MIT). It includes a port of the Beads reverb by
 ## Install
 
 1. On the MPC, turn on **Enable Enhancements** and **External Plugin Support** under Preferences → Enhancements (Beta).
-2. Download `friends-1.0.0-mpc.zip` from the [Releases](https://github.com/ModConcepts/Friends/releases) page and unzip it.
+2. Download the newest `friends-<version>-mpc-sdk.zip` from the [Releases](https://github.com/ModConcepts/Friends/releases) page and unzip it.
 3. Copy the folder `ModConcepts - VST - Friends` into a folder named `VST2 Plugins` at the top of a drive the MPC can run plugins from (its internal drive), then restart the MPC.
 
 Friends appears under ModConcepts in the plugin list. Developers can also install it over Wi-Fi with **Install on MPC.command** (see [Onto the MPC](#onto-the-mpc)).
@@ -131,7 +131,7 @@ Akai's [MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-s
 ./build.sh skin       # only the skin, then previews in build/previews/
 ./build.sh preview "Filter Model=1"   # previews at any setting (normalised values)
 ./build.sh test       # Akai's host simulator at block sizes 32, 128 and 512
-./build.sh zip        # the release zip in dist/
+./build.sh zip        # the release zip in dist/ (friends-<version>-mpc-sdk.zip, one folder, as the Open MPC catalog reads it)
 ```
 
 `./build.sh` has to end with `0 errors`. In `./build.sh test`, the state round-trip check reports the display-only `View …` parameters (the sequencer grid, scopes and lights). Friends writes those itself while it plays, so they are expected not to come back from a saved chunk.

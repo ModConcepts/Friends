@@ -65,7 +65,28 @@ test_mpc() {
 
 zip_mpc() {
   need_sdk
-  python3 "$MPC_SDK/tools/package.py" "$ROOT" --out "$ROOT/dist"
+  local tmp
+  tmp="$(mktemp -d)"
+  python3 "$MPC_SDK/tools/package.py" "$ROOT" --out "$tmp"
+  # The Open MPC catalog reads an Akai SDK zip named *-mpc-sdk.zip with one top folder:
+  # move the SDK's INSTALL.txt and README.md into the plugin folder.
+  python3 - "$tmp" "$ROOT/dist" <<'PY'
+import glob, os, sys, zipfile
+tmp, out = sys.argv[1], sys.argv[2]
+src = glob.glob(os.path.join(tmp, "*.zip"))[0]
+os.makedirs(out, exist_ok=True)
+dst = os.path.join(out, os.path.basename(src)[:-len(".zip")] + "-sdk.zip")
+with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
+    names = zi.namelist()
+    top = [n.split("/")[0] for n in names if " - VST - " in n.split("/")[0]][0]
+    for info in zi.infolist():
+        data = zi.read(info)
+        name = info.filename if info.filename.startswith(top + "/") else top + "/" + info.filename
+        info.filename = name
+        zo.writestr(info, data)
+print("dist/" + os.path.basename(dst))
+PY
+  rm -rf "$tmp"
 }
 
 case "$want" in

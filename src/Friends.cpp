@@ -330,7 +330,7 @@ public:
         i.name = "Friends";
         i.vendor = "ModConcepts";
         i.uniqueId = MPC_FOURCC('F', 'r', 'n', 'D');
-        i.version = 1000;
+        i.version = 1001;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;

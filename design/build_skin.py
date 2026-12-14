@@ -1929,54 +1929,100 @@ def dest_pickers(skin, slots, handle):
     return comps
 
 
-def route_bg(name):
-    """A mock-up ROUTE page under the current header (logo, dots, REPEATER light)."""
-    img, d = page_canvas("", "", 2, 1)
-    big = load_page(name).resize((W * S, H * S), Image.LANCZOS)
-    img.alpha_composite(big.crop((0, 52 * S, W * S, H * S)), (0, 52 * S))
-    return finish(img)
+INK = "#141518"            # 1.0.1: ink on the brushed-silver faces (as Mates 1.3.1)
+OUT_COLS = ["#FF7A59", "#FF6FB5", "#F5C542", "#5AB0FF"]
 
 
-RT_ROW0, RT_ROWD = MOD_Y + 248, 74
+def inset(d, x, y, w, h, rad=10):
+    """A dark window on a silver face, for touch chips and read-outs."""
+    rr(d, (x, y, x + w, y + h), rad, fill=hexc(CARD_FILL), outline=hexc("#2A2D31"), width=1.2)
+
+
+def silver_knob(skin, comps, img, cx, cy, r, param, col, bank, n, label=None, bip=False, val_w=110):
+    th = TH_SILVER
+    hw_knob(skin, comps, img, cx, cy, "dot", r, param, th, acc=col, bip=bip)
+    d = ImageDraw.Draw(img)
+    if label:
+        hw_label(d, cx, cy - r - 22, label, th, 11, INK, sp=2.2, style="Light")
+    comps.append(value_label(skin, cx - val_w / 2, cy + r + 10, val_w, 18, param, 13, INK))
+    qbadge(d, cx, cy + r + 40, bank, n, col)
+    return d
+
+
+RT_ROW0, RT_ROWD = MOD_Y + 244, 76
 
 
 def build_route(skin, els):
-    # ---- ROUTE FG (1.3.1, as Mates' routing page): four slots, each a destination, its mix and FG1-FG4's depth
+    th = TH_SILVER
+    # ---- ROUTE FG (1.0.1: silver faces as Mates 1.3.1): four slots, each a destination, its mix and FG1-FG4's depth
     img, d = page_canvas("", "", 2, 1)
     comps = []
     w = (1236 - 3 * 18) / 4
     q = []
     for b in range(4):
         x = 22 + b * (w + 18)
-        d = module_panel(img, x, w, "ROUTE %d" % (b + 1), "", CREAM)
+        d = hw_panel(img, x, w, "ROUTE %d" % (b + 1), th, g_env)
+        hw_label(d, x + 20, MOD_Y + 56, "DESTINATION", th, 10, INK, "ls", 2.0, "Light")
         comps += picker_opener(skin, b + 1, x + 18, MOD_Y + 66, w - 36, 64, "Route %d Dest" % (b + 1), RPICK, 19)
-        chips_v(skin, comps, "Route %d Mode" % (b + 1), [("INV", 2), ("OR", 1), ("SUM", 0)], x + 18, MOD_Y + 160, w - 36, 30, CREAM)
+        hw_label(d, x + 20, MOD_Y + 160, "MIX", th, 10, INK, "ls", 2.0, "Light")
+        inset(d, x + 14, MOD_Y + 168, w - 28, 42)
+        chips_v(skin, comps, "Route %d Mode" % (b + 1), [("INV", 2), ("OR", 1), ("SUM", 0)], x + 22, MOD_Y + 174, w - 44, 30, CREAM)
         for k in range(4):
             cy = RT_ROW0 + k * RT_ROWD
-            cx, r = x + 48, 20
-            size = 2 * r + 12
             col = FG_COLS[k]
             p = "R%d FG%d" % (b + 1, k + 1)
-            knob_ticks(d, cx, cy, r + 6, 11, False)
-            file = "knob_%d_%s_10.png" % (size, col.strip("#"))
-            comps.append(knob(skin, file, knob_strip(size, col, True, False), cx - size / 2, cy - size / 2, p))
-            mlabel(d, x + 90, cy - 6, "FG%d" % (k + 1), 11, col, "ls", 1.8)
-            comps.append(value_label(skin, x + 88, cy - 3, w - 160, 26, p, 16, CREAM, False))
-            qbadge(d, x + w - 34, cy - 10, b + 1, k + 1, col)
+            hw_knob(skin, comps, img, x + 46, cy, "dot", 20, p, th, acc=col, bip=True)
+            d = ImageDraw.Draw(img)
+            d.ellipse([(x + 86) * S, (cy - 19) * S, (x + 96) * S, (cy - 9) * S], fill=hexc(col))
+            hw_label(d, x + 102, cy - 14, "FG%d" % (k + 1), th, 11, INK, "lm", 1.8)
+            comps.append(value_label(skin, x + 86, cy - 3, w - 150, 24, p, 16, INK, False))
+            qbadge(d, x + w - 34, cy - 12, b + 1, k + 1, col)
             if k < 3:
-                d.line([((x + 16) * S, (cy + 37) * S), ((x + w - 16) * S, (cy + 37) * S)], fill=hexc("#2A2E35"), width=S)
+                d.line([((x + 16) * S, (cy + 38) * S), ((x + w - 16) * S, (cy + 38) * S)], fill=hexc(INK, 60), width=S)
         q.append((x + 4, RT_ROW0 - 34, w - 8, 4 * RT_ROWD - 4))
     comps.insert(0, image_entry(skin.image("bg_routefg.png", finish(img).convert("RGB")), 0, 0, W, H))
     tab(skin, "ROUTE FG", 4, comps, q, 1, closed=RPICK_CLOSED, pickers=dest_pickers(skin, ROUTE_SLOTS, RPICK))
 
-    # ---- ROUTE REP: the mock-up layout, its destination boxes now open the picker
-    comps = [image_entry(skin.image("bg_routerep.png", route_bg("routerep").convert("RGB")), 0, 0, W, H)]
-    layout_controls(skin, els, 8, comps, skip=lambda e: e["type"] == 3)
-    for e in els:
-        if e["page"] == 8 and e["type"] == 3:
-            o = "ABCD".index(e["param"].split()[1])
-            comps += picker_opener(skin, o + 1, e["x"], e["y"], e["w"], e["h"], e["param"], OPICK, e["fs"] or 16)
-    tab(skin, "ROUTE RP", 3, comps, [(30, 161 - OFF, 1222, 66), (30, 344 - OFF, 1222, 66)], 1,
+    # ---- ROUTE RP (1.0.1: drawn natively in silver; it was the mock-up art): four outputs A-D
+    img, d = page_canvas("", "", 2, 1)
+    comps = []
+    Y = MOD_Y
+    for k, o in enumerate("ABCD"):
+        x = 22 + k * (w + 18)
+        col = OUT_COLS[k]
+        d = hw_panel(img, x, w, "OUT %s" % o, th, g_note)
+        d.rectangle([(x + 70) * S, (Y + 20) * S, (x + 110) * S, (Y + 24) * S], fill=hexc(col))
+        # SOURCE: which sequence this output plays
+        hw_label(d, x + 20, Y + 56, "SOURCE", th, 10, INK, "ls", 2.0, "Light")
+        inset(d, x + 14, Y + 64, w - 28, 42)
+        chips_v(skin, comps, "Out %s Src" % o, [("SEQ %d" % (i + 1), i) for i in range(4)], x + 20, Y + 70, w - 40, 30,
+                col, gap=5)
+        # DESTINATION (Q1)
+        hw_label(d, x + 20, Y + 130, "DESTINATION", th, 10, INK, "ls", 2.0, "Light")
+        qbadge(d, x + w - 34, Y + 125, 1, k + 1, col)
+        comps += picker_opener(skin, k + 1, x + 14, Y + 138, w - 28, 56, "Out %s Dest" % o, OPICK, 18)
+        # INTERVAL above the melody, for the NOTE destinations
+        hw_label(d, x + 20, Y + 218, "INTERVAL", th, 10, INK, "ls", 2.0, "Light")
+        hw_label(d, x + w - 20, Y + 218, "NOTE A / B / C", th, 9, INK, "rs", 1.5, "Light")
+        inset(d, x + 14, Y + 226, w - 28, 84)
+        names = ["UNISON", "3RD", "4TH", "5TH", "6TH", "OCT"]
+        cw = (w - 28 - 12 - 2 * 6) / 3
+        for i, lab in enumerate(names):
+            iw = int(round(cw))
+            cx_ = x + 20 + (i % 3) * (cw + 6)
+            cy_ = Y + 232 + (i // 3) * 38
+            base = "ivl_%d_%s_%s" % (iw, lab, col.strip("#"))
+            comps.append(button(skin, base + "_on.png", chip(iw, 32, lab, True, col), base + "_off.png",
+                                chip(iw, 32, lab, False, col), i, 6, cx_, cy_, "Out %s Interval" % o))
+        # DEPTH (Q2), for every other destination
+        silver_knob(skin, comps, img, x + w / 2, Y + 384, 26, "Out %s Depth" % o, col, 2, k + 1, "DEPTH")
+        d = ImageDraw.Draw(img)
+        # SHAPE of the modulation
+        hw_label(d, x + 20, Y + 486, "SHAPE", th, 10, INK, "ls", 2.0, "Light")
+        inset(d, x + 14, Y + 494, w - 28, 42)
+        chips_v(skin, comps, "Out %s Shape" % o, [("STEPPED", 0), ("SMOOTH", 1)], x + 20, Y + 500, w - 40, 30, CREAM)
+    comps.insert(0, image_entry(skin.image("bg_routerep.png", finish(img).convert("RGB")), 0, 0, W, H))
+    tab(skin, "ROUTE RP", 3, comps, [(26, Y + 116, 1228, 84), (26, Y + 326, 1228, 140)], 1,
         closed=OPICK_CLOSED, pickers=dest_pickers(skin, OUT_SLOTS, OPICK))
 
 
@@ -2047,38 +2093,40 @@ def random_button(w, h, on):
 
 
 def build_signs(skin, els):
+    th = TH_SILVER
     img, d = page_canvas("SIGNS · 8 SINES", "", 0, 0)
     comps = []
     Y = MOD_Y
-    # ---- module 1: the sines and their four controls
+    # ---- module 1: the sines and their four controls (1.0.1: silver face, as Mates 1.3.1)
     x, w = 22, 396
-    d = module_panel(img, x, w, "SIGNS", "", SIGNS_C)
-    rr(d, (x + 20, Y + 62, x + w - 20, Y + 150), 8, fill=hexc(DISP), outline=hexc(LINE), width=1)
+    d = hw_panel(img, x, w, "SIGNS", th, g_wave)
+    scope_box(d, x + 20, Y + 50, w - 40, 100, th)
     for l in range(8):
         pts = []
         for k in range(121):
             t = k / 120
-            yy = Y + 106 - 34 * math.sin(2 * math.pi * (1.5 * t + l / 8))
+            yy = Y + 100 - 36 * math.sin(2 * math.pi * (1.5 * t + l / 8))
             pts.append(((x + 28 + (w - 56) * t) * S, yy * S))
-        d.line(pts, fill=hexc(LANE_COLS[l], 200), width=int(1.6 * S), joint="curve")
-    mlabel(d, x + 120, Y + 178, "SYNC", 10, FAINT, "rs")
-    chips_v(skin, comps, "Signs Sync", [("FREE", 0), ("MPC", 1)], x + 130, Y + 162, 140, 28, CREAM)
-    knob_grid(skin, comps, d, x, [("RATE", "Signs Rate", SIGNS_C, False, False), ("DEPTH", "Signs Depth", SIGNS_C, False, False),
-                                  ("LANE", "Lane", CREAM, False, True), ("LANE AMT", "Lane Amt", CREAM, True, False)], 1,
-              ys=(272, 420))
+        d.line(pts, fill=hexc(LANE_COLS[l], 210), width=int(1.6 * S), joint="curve")
+    hw_label(d, x + 120, Y + 180, "SYNC", th, 10, INK, "rs", 2.0, "Light")
+    inset(d, x + 126, Y + 160, 152, 38)
+    chips_v(skin, comps, "Signs Sync", [("FREE", 0), ("MPC", 1)], x + 132, Y + 164, 140, 30, SIGNS_C)
+    for i, (t, p, c, bip) in enumerate([("RATE", "Signs Rate", SIGNS_C, False), ("DEPTH", "Signs Depth", SIGNS_C, False),
+                                        ("LANE", "Lane", CREAM, False), ("LANE AMT", "Lane Amt", CREAM, True)]):
+        silver_knob(skin, comps, img, x + (110, 286)[i % 2], Y + (284, 430)[i // 2], 28, p, c, 1, i + 1, t, bip)
     # ---- module 2: the 8 destinations and RANDOM
     x2 = x + w + 18
     w2 = 1258 - x2
-    d = module_panel(img, x2, w2, "DESTINATIONS", "", SIGNS_C)
+    d = hw_panel(img, x2, w2, "DESTINATIONS", th, g_bars)
     cw = (w2 - 60) / 2
     for col in range(2):
         cx0 = x2 + 20 + col * (cw + 20)
-        mlabel(d, cx0, Y + 78, "Q%d · LANES %d–%d" % (col + 2, col * 4 + 1, col * 4 + 4), 10, FAINT, "ls", 2.0, "Bold")
+        hw_label(d, cx0, Y + 78, "Q%d · LANES %d–%d" % (col + 2, col * 4 + 1, col * 4 + 4), th, 10, INK, "ls", 2.0, "Bold")
         for r_ in range(4):
             i = col * 4 + r_
             ry = Y + 88 + r_ * 58
             rw, rh = int(cw), 50
-            rr(d, (cx0, ry, cx0 + rw, ry + rh), 10, fill=hexc(CARD_FILL), outline=hexc(CARD_LINE), width=1)
+            rr(d, (cx0, ry, cx0 + rw, ry + rh), 10, fill=hexc(CARD_FILL), outline=hexc("#2A2D31"), width=1.2)
             d.ellipse([(cx0 + 12) * S, (ry + 13) * S, (cx0 + 36) * S, (ry + 37) * S], fill=hexc(LANE_COLS[i]))
             text(d, (cx0 + 24, ry + 25), str(i + 1), F("Bold", 12), hexc(DARK), "mm")
             comps.append(value_label(skin, cx0 + 48, ry + 6, rw - 90, 14, "Lane %d Amt" % (i + 1), 11, DIM, False))
@@ -2087,10 +2135,10 @@ def build_signs(skin, els):
                               cx0, ry, "Lane", "lane ring %d" % i))
             comps.append(local_button(skin, "lane_open_%dx%d.png" % (rw, rh), opener_img(rw, rh, False), i + 1, cx0, ry,
                                       LPICK))
-    # the dice box: RANDOM, and how many lanes it deals (1.3.7: the first N lanes only)
+    # the dice box: RANDOM, and how many lanes it deals (the first N lanes only)
     boxw, boxh = 780, 150
     bx0, by0 = x2 + (w2 - boxw) / 2, Y + 352
-    rr(d, (bx0, by0, bx0 + boxw, by0 + boxh), 14, fill=hexc(CARD_FILL), outline=hexc("#3DD6C6", 120), width=1)
+    rr(d, (bx0, by0, bx0 + boxw, by0 + boxh), 14, fill=hexc(CARD_FILL), outline=hexc("#2A2D31"), width=1.2)
     bw_, bh_ = 420, 122
     comps.append(toggle(skin, "random_on.png", random_button(bw_, bh_, True), "random_off.png",
                         random_button(bw_, bh_, False), bx0 + 14, by0 + 14, "Signs Random"))
@@ -2109,7 +2157,7 @@ def build_signs(skin, els):
     comps.insert(0, image_entry(skin.image("bg_signs.png", bg.convert("RGB")), 0, 0, W, H))
     pk = dest_pickers(skin, [("LANE %d" % (i + 1), "Lane %d Dest" % (i + 1), LANE_COLS[i]) for i in range(8)], LPICK)
     cw_ = int(cw)
-    q = [(x, Y, w, MOD_H), (x2 + 14, Y + 66, cw_ + 12, 246), (x2 + 20 + cw_ + 14, Y + 66, cw_ + 12, 246)]
+    q = [(x, Y + 220, w, MOD_H - 220), (x2 + 14, Y + 66, cw_ + 12, 246), (x2 + 20 + cw_ + 14, Y + 66, cw_ + 12, 246)]
     tab(skin, "SIGNS", 5, comps, q, closed=LPICK_CLOSED, pickers=pk)
 
 

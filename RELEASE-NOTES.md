@@ -1,3 +1,12 @@
+## Friends 1.0.1
+
+**Look**
+- ROUTE RP (REPEATER's second page), ROUTE FG (FG's second page) and SIGNS now use the same brushed-silver faceplates as REPEATER and FG, as in Mates 1.3.1. ROUTE RP was still the early mock-up art and is now drawn like the other pages.
+
+Only the look has changed: sound, parameters, presets and saved projects are exactly as in 1.0.0.
+
+**Install:** unzip, copy the `ModConcepts - VST - Friends` folder into `VST2 Plugins` at the top of the MPC's internal drive, and restart the MPC (Preferences → Enhancements: External Plugin Support on).
+
 ## Friends 1.0.0
 
 The first public release of Friends, the second ModConcepts plugin for the MPC.
