@@ -8,7 +8,7 @@ src/ui_layout.h; FLTR and REPEATER's Q-Link cards are laid out here. On the MPC:
   F1 COSC      OSC A, OSC B, WAVEFOLDER modules
   F2 FLTRVCA   OSC MIX, WASP, ENVELOPES (ADSR 1 filter, ADSR 2 VCA) and DEPTHS modules
   F3 ECHO
-  F4 SIGNS     8 sines; lane rows are Q-Link banks 2 and 3 (each lane's destination)
+  F6 LFO       8 lanes (was SIGNS); lane rows are Q-Link banks 2 and 3 (each lane's destination)
   F5 REPEATER  four sequences, each step showing the note it plays; press again for ROUTE REP
   F6 FG        FG, press again for ROUTE FG
 
@@ -1743,11 +1743,19 @@ def hw_repeater_modules(skin, comps, img):
     gold_scale(d, ccx, ccy, 44, [("/8", 0), ("/4", 2), ("x1", 5), ("x4", 8)], 9, th)
     hw_knob(skin, comps, img, ccx, ccy, "chicken", 28, "Rep Clock", th, frames=9)
     d = ImageDraw.Draw(img)
-    fx = X3 + W3 / 2 + 40
+    # 1.1.0 GATE: how long each note holds (5% of a step up to 4 steps)
+    gx_, gy_ = X3 + W3 / 2 + 6, Y + 466
+    hw_knob(skin, comps, img, gx_, gy_, "dot", 26, "Rep Gate", th, acc="#FF6FB5")
+    d = ImageDraw.Draw(img)
+    hw_label(d, gx_ + 44, gy_ - 12, "GATE", th, 12, anchor="lm")
+    hw_value(skin, comps, gx_ + 44, gy_ + 12, "Rep Gate", th, 16, 90, left=True)
+    fx = X3 + W3 - 150
     hw_label(d, fx + 30, Y + 414, "REPEATER", th, 12)
     comps.append(toggle(skin, "hwfoot_on.png", footswitch_img(True), "hwfoot_off.png", footswitch_img(False),
                         fx - 40, Y + 432, "Repeater On"))
-    return [(22, Y, 200, MOD_H), (236, Y, 200, MOD_H)]
+    qbadge(d, ccx, ccy + 50, 3, 1, "#FF6FB5")
+    qbadge(d, gx_ + 120, gy_ + 12, 3, 2, "#FF6FB5")
+    return [(22, Y, 200, MOD_H), (236, Y, 200, MOD_H), (X3 + 16, Y + 392, W3 / 2 + 160, 132)]
 
 
 def build_cosc(skin, els):
@@ -1939,7 +1947,7 @@ PICK_GROUPS = [
                       ("uRate", "\u00b5RATE"), ("Halo", "HALO"), ("Reverb", "REVERB")]),
     ("REPEATER", "#FF6FB5", [("Pattern", "PATTERN"), ("Child 1", "CHILD A"), ("Child 2", "CHILD B"), ("Rep Clock", "CLOCK"),
                              ("Spread", "SPREAD"), ("Down/Up", "DOWN/UP")]),
-    ("SIGNS", SIGNS_C, [("Signs Rate", "RATE"), ("Signs Depth", "DEPTH")]),
+    ("LFO", SIGNS_C, [("LFO Rate", "RATE"), ("LFO Depth", "DEPTH")]),
 ]
 PK_TOP, PK_BH, PK_GAP, PK_HEAD = 112, 36, 4, 24
 
@@ -2269,12 +2277,12 @@ def signs_now_strip(w, h):
 
 def build_signs(skin, els):
     th = TH_SILVER
-    img, d = page_canvas("SIGNS · 8 SINES", "", 0, 0)
+    img, d = page_canvas("LFO · 8 LANES", "", 0, 0)
     comps = []
     Y = MOD_Y
     # ---- module 1: the sines and their four controls (1.0.1: silver face, as Mates 1.3.1)
     x, w = 22, 396
-    d = hw_panel(img, x, w, "SIGNS", th, g_wave)
+    d = hw_panel(img, x, w, "LFO", th, g_wave)
     # 1.1.0: the scope draws the lanes as they are (SHAPE x SPREAD), one cycle wide, lane 1 bold on top;
     # the "now" line crosses each lane where it is now
     sx, sy, sw, sh = x + 20, Y + 50, w - 40, 100
@@ -2285,9 +2293,9 @@ def build_signs(skin, els):
                       "View Signs Pos", "signs now"))
     hw_label(d, x + 120, Y + 180, "SYNC", th, 10, INK, "rs", 2.0, "Light")
     inset(d, x + 126, Y + 160, 152, 38)
-    chips_v(skin, comps, "Signs Sync", [("FREE", 0), ("MPC", 1)], x + 132, Y + 164, 140, 30, SIGNS_C)
-    for i, (t, p, c, bip) in enumerate([("RATE", "Signs Rate", SIGNS_C, False), ("DEPTH", "Signs Depth", SIGNS_C, False),
-                                        ("SHAPE", "Signs Shape", SIGNS_C, False), ("SPREAD", "Signs Spread", SIGNS_C, False)]):
+    chips_v(skin, comps, "LFO Sync", [("FREE", 0), ("MPC", 1)], x + 132, Y + 164, 140, 30, SIGNS_C)
+    for i, (t, p, c, bip) in enumerate([("RATE", "LFO Rate", SIGNS_C, False), ("DEPTH", "LFO Depth", SIGNS_C, False),
+                                        ("SHAPE", "LFO Shape", SIGNS_C, False), ("SPREAD", "LFO Spread", SIGNS_C, False)]):
         silver_knob(skin, comps, img, x + (110, 286)[i % 2], Y + (256, 396)[i // 2], 28, p, c, 1, i + 1, t, bip)
     # LANE and LANE AMT: touch only (the destination cards set the lane too)
     d = ImageDraw.Draw(img)
@@ -2325,7 +2333,7 @@ def build_signs(skin, els):
     rr(d, (bx0, by0, bx0 + boxw, by0 + boxh), 14, fill=hexc(CARD_FILL), outline=hexc("#2A2D31"), width=1.2)
     bw_, bh_ = 420, 122
     comps.append(toggle(skin, "random_on.png", random_button(bw_, bh_, True), "random_off.png",
-                        random_button(bw_, bh_, False), bx0 + 14, by0 + 14, "Signs Random"))
+                        random_button(bw_, bh_, False), bx0 + 14, by0 + 14, "LFO Random"))
     lx0 = bx0 + 14 + bw_ + 20
     lw = bx0 + boxw - 14 - lx0
     mlabel(d, lx0, by0 + 32, "LANES", 10, FAINT, "ls", 1.8, "Bold")
@@ -2336,13 +2344,13 @@ def build_signs(skin, els):
         cyk = by0 + 44 + (k // 4) * 50
         base = "rlanes_%d_%d" % (iw, k)
         comps.append(button(skin, base + "_on.png", chip(iw, 42, str(k + 1), True, "#3DD6C6"),
-                            base + "_off.png", chip(iw, 42, str(k + 1), False, "#3DD6C6"), k, 8, cxk, cyk, "Signs Rand Lanes"))
+                            base + "_off.png", chip(iw, 42, str(k + 1), False, "#3DD6C6"), k, 8, cxk, cyk, "LFO Rand Lanes"))
     bg = finish(img)
     comps.insert(0, image_entry(skin.image("bg_signs.png", bg.convert("RGB")), 0, 0, W, H))
     pk = dest_pickers(skin, [("LANE %d" % (i + 1), "Lane %d Dest" % (i + 1), LANE_COLS[i]) for i in range(8)], LPICK)
     cw_ = int(cw)
     q = [(x + 8, Y + 200, w - 16, 278), (x2 + 14, Y + 66, cw_ + 12, 246), (x2 + 20 + cw_ + 14, Y + 66, cw_ + 12, 246)]
-    tab(skin, "SIGNS", 5, comps, q, closed=LPICK_CLOSED, pickers=pk)
+    tab(skin, "LFO", 5, comps, q, closed=LPICK_CLOSED, pickers=pk)
 
 
 # ---------------------------------------------------------------- ECHO
@@ -2779,7 +2787,7 @@ def qlinks():
     def entry_(tab_, sub, direction, m):
         return {"Tab": tab_, "SubTab": sub, "Bank Direction": direction, "Q-Links": m}
     program = ["Cutoff", "Res", "Flt Env Depth", "Decay", "Fold Blend", "Fold Shape", "Fold Gain", "Mix Sub",
-               "Echo Rate", "Repeats", "Color", "Echo Mix", "Parent", "Length", "Spread", "Signs Depth"]
+               "Echo Rate", "Repeats", "Color", "Echo Mix", "Parent", "Length", "Spread", "LFO Depth"]
     return {
         "version": 4,
         "info": {"version": 1, "type": "CompleteDescription"},
@@ -2794,11 +2802,12 @@ def qlinks():
                                                 ["Attack", "Decay", "Sustain", "Release"]])),
             entry_(3, 1, "RowTopDown", row_map([["Echo Rate", "Repeats", "Color", "uRate"],
                                                 ["Halo", "Echo Level", "Reverb", "Echo Mix"]])),
-            entry_(6, 1, "RowTopDown", row_map([["Signs Rate", "Signs Depth", "Signs Shape", "Signs Spread"],
+            entry_(6, 1, "RowTopDown", row_map([["LFO Rate", "LFO Depth", "LFO Shape", "LFO Spread"],
                                                 ["Lane %d Dest" % i for i in range(1, 5)],
                                                 ["Lane %d Dest" % i for i in range(5, 9)]])),
             entry_(4, 1, "RowTopDown", row_map([["Parent", "Child 1", "Child 2", "Child 3"],
-                                                ["Scale", "Length", "Spread", "Down/Up"]])),
+                                                ["Scale", "Length", "Spread", "Down/Up"],
+                                                ["Rep Clock", "Rep Gate", None, None]])),
             entry_(4, 2, "RowTopDown", row_map([["Out %s Dest" % o for o in "ABCD"],
                                                 ["Out %s Depth" % o for o in "ABCD"]])),
             entry_(5, 1, "Column", column_map([["FG%d Rise" % g, "FG%d Fall" % g, "FG%d Slope" % g, "R%d FG%d" % (g, g)]

@@ -155,7 +155,7 @@ const std::vector<std::string> kDestNames = {
     "Mix A", "Mix B", "Mix Fold", "Mix Sub", "Fold Gain", "Symmetry",
     "Cutoff", "Res", "Notch", "Flt Mix",
     "Echo Rate", "Repeats", "Color", "Echo Mix", "uRate", "Halo",
-    "Signs Rate", "Signs Depth", "Spread", "Down/Up", "Level",
+    "LFO Rate", "LFO Depth", "Spread", "Down/Up", "Level",
     "Fine B", "Filter Depth", "VCA Depth", "Flt Attack", "Flt Decay", "Flt Sustain", "Flt Release",
     "VCA Attack", "VCA Decay", "VCA Sustain", "VCA Release", "Key Track", "Shape A", "Shape B",
     "Pattern", "Child 1", "Child 2", "Rep Clock", "Reverb"};
@@ -327,7 +327,7 @@ public:
         kEchoLevel = kFltRoute0 + 4,              // 1.4.1 ECHO LEVEL: the delay's own level (Mix sets dry/wet for delay + reverb)
         kChild3,                                  // 1.4.1 REPEATER Child C (Seq 4)
         kSignShape, kSignSpread,                  // 1.1.0 SIGNS: one shape for the 8 lanes (sine > tri > saw > square), lane phase spread
-        kPressDest, kPressAmt, kSlideDest, kSlideAmt,   // 1.1.0 expression: pressure (MPE press / aftertouch) and slide (MPE slide / CC74)
+        kPressDest, kPressAmt, kSlideDest, kSlideAmt, kRepGate,   // 1.1.0 expression: pressure (MPE press / aftertouch) and slide (MPE slide / CC74)
         kView0,                                   // display-only values the MPC skin draws
         kViewCell0 = kView0,                      // 4 x 16 REPEATER cells
         kViewRepPos = kViewCell0 + 64,
@@ -419,9 +419,9 @@ public:
         addParam(choiceParam("esync", "Echo Sync", {"Free", "MPC"}, 0));
         addParam(boolParam ("echoon", "Echo On", true));
         // ---- SIGNS
-        addParam(logParam  ("srate",  "Signs Rate", 0.01f, 20.0f, 0.5f, "Hz", 2));
-        addParam(floatParam("sdepth", "Signs Depth", 0.0f, 100.0f, 50.0f, "%", 0));
-        addParam(choiceParam("ssync", "Signs Sync", {"Free", "MPC"}, 0));
+        addParam(logParam  ("srate",  "LFO Rate", 0.01f, 20.0f, 0.5f, "Hz", 2));
+        addParam(floatParam("sdepth", "LFO Depth", 0.0f, 100.0f, 50.0f, "%", 0));
+        addParam(choiceParam("ssync", "LFO Sync", {"Free", "MPC"}, 0));
         for (int l = 1; l <= 8; ++l) addParam(choiceParam(keep(num("ldest", l)), keep(num("Lane ", l, " Dest")), destChoiceNames(), 0));
         for (int l = 1; l <= 8; ++l) addParam(floatParam(keep(num("lamt", l)), keep(num("Lane ", l, " Amt")), -100.0f, 100.0f, 100.0f, "%", 0));
         // ---- FG
@@ -485,7 +485,7 @@ public:
         addParam(logParam  ("frel",   "Flt Release", 5.0f, 8000.0f, 300.0f, "ms", 0));
         addParam(floatParam("sus",    "Sustain", 0.0f, 100.0f, 100.0f, "%", 0));
         addParam(logParam  ("rel",    "Release", 5.0f, 8000.0f, 400.0f, "ms", 0));
-        addParam(boolParam ("srand",  "Signs Random", false));
+        addParam(boolParam ("srand",  "LFO Random", false));
         // ---- 1.2.0: one SHAPE per osc (sine > tri > saw > square > skinny pulse); REPEATER on/off
         addParam(floatParam("shapea", "Shape A", 0.0f, 100.0f, 50.0f, "%", 0));
         addParam(floatParam("shapeb", "Shape B", 0.0f, 100.0f, 75.0f, "%", 0));
@@ -495,19 +495,21 @@ public:
         addParam(choiceParam("fltmodel", "Filter Model", {"Wasp", "SEM"}, 1));   // 1.3.1: SEM by default
         addParam(floatParam("reverb", "Reverb", 0.0f, 100.0f, 0.0f, "%", 0));
         addParam(boolParam ("syncb",  "Sync B", false));                     // 1.3.7 replaces Sync A (now unused)
-        addParam(choiceParam("srandn", "Signs Rand Lanes", {"1", "2", "3", "4", "5", "6", "7", "8"}, 7));
+        addParam(choiceParam("srandn", "LFO Rand Lanes", {"1", "2", "3", "4", "5", "6", "7", "8"}, 7));
         addParam(boolParam ("froutea", "Flt Route A", true));
         addParam(boolParam ("frouteb", "Flt Route B", true));
         addParam(boolParam ("froutef", "Flt Route Fold", true));
         addParam(boolParam ("froutes", "Flt Route Sub", true));
         addParam(floatParam("echolvl", "Echo Level", 0.0f, 100.0f, 100.0f, "%", 0));
         addParam(intParam  ("child3", "Child 3", 0, 15, 0));
-        addParam(floatParam("sgshape", "Signs Shape", 0.0f, 100.0f, 0.0f, "%", 0));
-        addParam(floatParam("sgspread", "Signs Spread", 0.0f, 100.0f, 100.0f, "%", 0));
-        addParam(choiceParam("pressto", "Press To", destChoiceNames(), (int)choiceOf(D_CUTOFF)));
+        addParam(floatParam("sgshape", "LFO Shape", 0.0f, 100.0f, 0.0f, "%", 0));
+        addParam(floatParam("sgspread", "LFO Spread", 0.0f, 100.0f, 100.0f, "%", 0));
+        addParam(choiceParam("pressto", "Press To", destChoiceNames(), 0));   // Off until you pick one
         addParam(floatParam("pressamt", "Press Amt", -100.0f, 100.0f, 40.0f, "%", 0));
-        addParam(choiceParam("slideto", "Slide To", destChoiceNames(), (int)choiceOf(D_FOLD_GAIN)));
+        addParam(choiceParam("slideto", "Slide To", destChoiceNames(), 0));
         addParam(floatParam("slideamt", "Slide Amt", -100.0f, 100.0f, 40.0f, "%", 0));
+        // 1.1.0 REPEATER GATE: how long each note holds, in steps (50% was the fixed length before)
+        addParam(floatParam("rgate", "Rep Gate", 5.0f, 400.0f, 50.0f, "%", 0));
         // ---- display-only values for the MPC skin (not automatable)
         for (int o = 1; o <= 4; ++o)
             for (int st = 1; st <= 16; ++st)
@@ -1487,7 +1489,7 @@ private:
                 cAssigned_ = anyDest(3);
             }
         }
-        if (strike) { gate_ = true; trigEnv(); noteGateSamples_ = (int)(stepSamples_ * 0.5f); }
+        if (strike) { gate_ = true; trigEnv(); noteGateSamples_ = std::max(1, (int)(stepSamples_ * get(kRepGate) * 0.01f)); }
     }
 
     // ------------------------------------------------------------------ control rate
