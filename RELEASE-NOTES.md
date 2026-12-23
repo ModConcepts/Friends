@@ -2,10 +2,10 @@
 
 **New**
 - **MPE and aftertouch.** A new EXPRESSION page (press COSC twice) sends PRESS and SLIDE to any destination with their own amounts. Both start Off, so aftertouch and MPE do nothing until you pick a destination. With MPE on, every note bends on its own (OSC A, OSC B and the sub each follow their own key), and pressure and slide come per note. With MPE off, channel and poly aftertouch and CC74 play the same routes. MPE SETTINGS opens the MPC's MPE page.
-- **SIGNS is now LFO**, since its lanes can be any shape. **SHAPE** morphs the eight lanes from sine through triangle and saw to square. SPREAD sets how far apart they run (100% is the old eighth-of-a-cycle spacing). The scope now draws the real shape and spread, lane 1 in bold, with a line that shows where every lane is now. LFO bank 1 is now Rate, Depth, Shape, Spread; LANE and LANE AMT stay on screen.
+- **SIGNS is now LFO-8**, since its lanes can be any shape. **SHAPE** morphs the eight lanes from sine through triangle and saw to square. SPREAD sets how far apart they run (100% is the old eighth-of-a-cycle spacing). The scope now draws the real shape and spread, lane 1 in bold, with a line that shows where every lane is now. LFO-8 bank 1 is now Rate, Depth, Shape, Spread; LANE and LANE AMT stay on screen.
 - **REPEATER GATE**: how long each note holds, from 5% of a step to four steps (Q3 bank on the REPEATER page). 50% is the old fixed length.
-- **MIDI OUT** (EXPRESSION page, on by default): REPEATER SEQ 1–4 as notes on channels 1–4, LFO lanes as CC 20–27 and FGs as CC 28–31, through a MIDI port called Friends. Turn Track on for it in Preferences → MIDI, then any MIDI or CV track can play from it, so the REPEATER can drive your modular through the CV jacks.
-- **Live rings.** An orange light round a knob shows where modulation (LFO, FG, REPEATER, PRESS, SLIDE) is playing it right now.
+- **MIDI OUT** (EXPRESSION page, on by default): REPEATER SEQ 1–4 as notes on channels 1–4, LFO-8 lanes as CC 20–27 and FGs as CC 28–31, through a MIDI port called Friends. Set the MIDI input of a MIDI, CV or plugin track to Friends and pick the channel, so the REPEATER can drive your modular through the CV jacks.
+- **Live rings.** An orange light round a knob shows where modulation (LFO-8, FG, REPEATER, PRESS, SLIDE) is playing it right now.
 - **Browser tile and icon** for the MPC's Sounds browser and Track Edit.
 
 Projects and presets from 1.0.x load as before; the new controls start at their defaults (SHAPE sine, SPREAD 100% and GATE 50%, so everything sounds as it did).

@@ -1856,8 +1856,8 @@ def build_expr(skin, els):
     hw_label(d, x + 30, Y + 446, "MIDI OUT", th, 13, INK, "lm", 2.0, "Bold")
     comps.append(toggle(skin, "midiout_on.png", chip(150, 48, "ON", True, "#5BFF8A"), "midiout_off.png",
                         chip(150, 48, "OFF", False, "#5BFF8A"), x + w3 - 180, Y + 422, "MIDI Out"))
-    for n, t in enumerate(["SEQ 1-4: notes, channels 1-4", "LFO lanes: CC 20-27 \u00b7 FG 1-4: CC 28-31",
-                           "MPC: Preferences > MIDI, Friends: Track on"]):
+    for n, t in enumerate(["SEQ 1-4: notes, channels 1-4", "LFO-8: CC 20-27 \u00b7 FG 1-4: CC 28-31 (ch 1)",
+                           "On a track: MIDI input Friends, pick the channel"]):
         hw_label(d, x + 30, Y + 492 + n * 22, t, th, 11, INK, "lm", 0.5, "Light")
     comps.insert(0, image_entry(skin.image("bg_expr.png", finish(img).convert("RGB")), 0, 0, W, H))
     pk = dest_pickers(skin, [("PRESS TO", "Press To", PRESS_C), ("SLIDE TO", "Slide To", SLIDE_C)], XPICK)
@@ -1955,7 +1955,7 @@ PICK_GROUPS = [
                       ("uRate", "\u00b5RATE"), ("Halo", "HALO"), ("Reverb", "REVERB")]),
     ("REPEATER", "#FF6FB5", [("Pattern", "PATTERN"), ("Child 1", "CHILD A"), ("Child 2", "CHILD B"), ("Rep Clock", "CLOCK"),
                              ("Spread", "SPREAD"), ("Down/Up", "DOWN/UP")]),
-    ("LFO", SIGNS_C, [("LFO Rate", "RATE"), ("LFO Depth", "DEPTH")]),
+    ("LFO-8", SIGNS_C, [("LFO Rate", "RATE"), ("LFO Depth", "DEPTH")]),
 ]
 PK_TOP, PK_BH, PK_GAP, PK_HEAD = 112, 36, 4, 24
 
@@ -2285,12 +2285,12 @@ def signs_now_strip(w, h):
 
 def build_signs(skin, els):
     th = TH_SILVER
-    img, d = page_canvas("LFO · 8 LANES", "", 0, 0)
+    img, d = page_canvas("LFO-8", "", 0, 0)
     comps = []
     Y = MOD_Y
     # ---- module 1: the sines and their four controls (1.0.1: silver face, as Mates 1.3.1)
     x, w = 22, 396
-    d = hw_panel(img, x, w, "LFO", th, g_wave)
+    d = hw_panel(img, x, w, "LFO-8", th, g_wave)
     # 1.1.0: the scope draws the lanes as they are (SHAPE x SPREAD), one cycle wide, lane 1 bold on top;
     # the "now" line crosses each lane where it is now
     sx, sy, sw, sh = x + 20, Y + 50, w - 40, 100
@@ -2358,7 +2358,7 @@ def build_signs(skin, els):
     pk = dest_pickers(skin, [("LANE %d" % (i + 1), "Lane %d Dest" % (i + 1), LANE_COLS[i]) for i in range(8)], LPICK)
     cw_ = int(cw)
     q = [(x + 8, Y + 200, w - 16, 278), (x2 + 14, Y + 66, cw_ + 12, 246), (x2 + 20 + cw_ + 14, Y + 66, cw_ + 12, 246)]
-    tab(skin, "LFO", 5, comps, q, closed=LPICK_CLOSED, pickers=pk)
+    tab(skin, "LFO-8", 5, comps, q, closed=LPICK_CLOSED, pickers=pk)
 
 
 # ---------------------------------------------------------------- ECHO

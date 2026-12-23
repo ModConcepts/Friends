@@ -9,7 +9,7 @@ Friends is a Eurorack-inspired paraphonic synth for the MPC, built with Akai's M
 - **ECHO**: a stereo delay inspired by the Make Noise Mimeophon. It has 8 zones, Rate, Repeats past infinite, Color, Halo, µRate, Hold, Flip and Ping-Pong, and runs free or locked to the MPC. Mutable Instruments Beads' reverb runs alongside it as a parallel send.
 - **REPEATER**: prime rhythms inspired by Noise Engineering's Numeric Repetitor. A parent pattern spawns three child rhythms that interlock with it, and each part plays its own scale-quantised melody (Gamut-style). Overlapping parts make chords in key.
 - **FG**: four function generators inspired by Make Noise Maths (rise, fall, LOG–EXP slope, cycle, retrig, MPC clock). Each FG has its own destination, plus a four-way routing matrix.
-- **LFO** (was SIGNS): eight phase-shifted LFOs at one rate, free or locked to the tempo, each sent to any destination. SHAPE morphs them from sine to square, SPREAD sets how far apart they run, and RANDOM deals new destinations to the first 1–8 lanes.
+- **LFO-8** (was SIGNS): eight phase-shifted LFOs at one rate, free or locked to the tempo, each sent to any destination. SHAPE morphs them from sine to square, SPREAD sets how far apart they run, and RANDOM deals new destinations to the first 1–8 lanes.
 - **MPE and aftertouch**: Press and Slide each play any destination. With MPE on, every note bends, presses and slides on its own; with it off, channel and poly aftertouch and CC74 play the same routes.
 - **44 factory presets** in ten categories.
 
@@ -25,7 +25,7 @@ Friends appears under ModConcepts in the plugin list. Developers can also instal
 
 ## The pages
 
-The six function keys open COSC, FLTRVCA, ECHO, REPEATER, FG and LFO. Press COSC a second time for EXPRESSION, and REPEATER or FG a second time to reach its routing page. Orange lights round the knobs show where modulation is playing them right now. Every control can be touched on the screen. The Q-Link banks below are what the four knobs of the MPC Live III control, and the badge next to each knob on screen shows its bank (Q1–Q4).
+The six function keys open COSC, FLTRVCA, ECHO, REPEATER, FG and LFO-8. Press COSC a second time for EXPRESSION, and REPEATER or FG a second time to reach its routing page. Orange lights round the knobs show where modulation is playing them right now. Every control can be touched on the screen. The Q-Link banks below are what the four knobs of the MPC Live III control, and the badge next to each knob on screen shows its bank (Q1–Q4).
 
 | Page | Bank 1 | Bank 2 | Bank 3 | Bank 4 |
 | --- | --- | --- | --- | --- |
@@ -37,12 +37,12 @@ The six function keys open COSC, FLTRVCA, ECHO, REPEATER, FG and LFO. Press COSC
 | ROUTE RP | Out A–D destination | Out A–D depth | | |
 | FG | FG1: Rise, Fall, Slope, Depth | FG2 | FG3 | FG4 |
 | ROUTE FG | Route 1: FG1–FG4 | Route 2 | Route 3 | Route 4 |
-| LFO | Rate, Depth, Shape, Spread | Lane 1–4 destination | Lane 5–8 destination | |
+| LFO-8 | Rate, Depth, Shape, Spread | Lane 1–4 destination | Lane 5–8 destination | |
 
 <p align="center">
 <img src="docs/screenshots/1_1_COSC.png" width="49%"> <img src="docs/screenshots/2_1_FLTRVCA.png" width="49%">
 <img src="docs/screenshots/3_1_ECHO.png" width="49%"> <img src="docs/screenshots/4_1_REPEATER.png" width="49%">
-<img src="docs/screenshots/5_1_FG.png" width="49%"> <img src="docs/screenshots/6_1_LFO.png" width="49%">
+<img src="docs/screenshots/5_1_FG.png" width="49%"> <img src="docs/screenshots/6_1_LFO-8.png" width="49%">
 <img src="docs/screenshots/1_2_EXPRESSION.png" width="49%">
 </p>
 
@@ -106,21 +106,21 @@ Press COSC a second time. Both routes start Off, so nothing changes until you pi
 
 ### MIDI OUT
 
-The MPC doesn't pass on MIDI that a plugin sends, so Friends opens its own MIDI port, called **Friends**. **MIDI OUT** is on by default (switch on the EXPRESSION page). On the MPC turn **Track** on for Friends in Preferences → MIDI. Any MIDI or CV track can then use it as its input:
+The MPC doesn't pass on MIDI that a plugin sends, so Friends opens its own MIDI port, called **Friends**. **MIDI OUT** is on by default (switch on the EXPRESSION page). On the track you want to play (MIDI, CV or another plugin track), set the MIDI input to **Friends** and pick the channel from the table:
 
-| From | MIDI |
-| --- | --- |
-| REPEATER SEQ 1–4 | Notes on channels 1–4 while the REPEATER plays (GATE sets their length) |
-| LFO lanes 1–8 | CC 20–27 on channel 1 (64 = centre, the raw shape before DEPTH) |
-| FG 1–4 | CC 28–31 on channel 1 |
+| From | Channel | MIDI |
+| --- | --- | --- |
+| REPEATER SEQ 1 / 2 / 3 / 4 | 1 / 2 / 3 / 4 | Notes while the REPEATER plays (GATE sets their length) |
+| LFO-8 lanes 1–8 | 1 | CC 20–27 (64 = centre, the raw shape before DEPTH) |
+| FG 1–4 | 1 | CC 28–31 |
 
 Point a CV track at it to play your modular from the REPEATER. If Friends' own track takes MIDI from All, it hears its own port too; Friends ignores those echoes.
 
-### LFO (was SIGNS)
+### LFO-8 (was SIGNS)
 
-The LFO page has eight lanes at one rate, running free or locked to the MPC. **SHAPE** morphs all eight from sine through triangle and saw to square. **SPREAD** sets how far round the cycle each lane sits from the one before: at 100% the lanes are an eighth of a cycle apart, at 0% they move together. The scope draws the lanes as they are, lane 1 in bold, and the moving line shows where each one is now. LANE and LANE AMT (touch only) set one lane's amount from the module. Each lane goes to any destination with its own amount. The dice **RANDOM** button deals new destinations to the first N lanes (choose 1–8) and leaves the rest as they are.
+The LFO-8 page has eight lanes at one rate, running free or locked to the MPC. **SHAPE** morphs all eight from sine through triangle and saw to square. **SPREAD** sets how far round the cycle each lane sits from the one before: at 100% the lanes are an eighth of a cycle apart, at 0% they move together. The scope draws the lanes as they are, lane 1 in bold, and the moving line shows where each one is now. LANE and LANE AMT (touch only) set one lane's amount from the module. Each lane goes to any destination with its own amount. The dice **RANDOM** button deals new destinations to the first N lanes (choose 1–8) and leaves the rest as they are.
 
-Destinations are listed in page order (COSC, FLTRVCA, ECHO, REPEATER, LFO), and the pop-up lists group them by page.
+Destinations are listed in page order (COSC, FLTRVCA, ECHO, REPEATER, LFO-8), and the pop-up lists group them by page.
 
 ## Presets
 
@@ -165,7 +165,7 @@ Copy `build/ModConcepts - VST - Friends` into `VST2 Plugins` on the MPC's intern
 
 ## Versions
 
-1.0.0 is the first public release, 1.1.0 adds MPE and aftertouch, LFO SHAPE and SPREAD, and live rings. Comments marked 1.1 to 1.4.2 in the source name the development builds before 1.0.0; the 1.1.0 release changes say "1.1.0".
+1.0.0 is the first public release, 1.1.0 adds MPE and aftertouch, LFO-8 SHAPE and SPREAD, MIDI OUT, and live rings. Comments marked 1.1 to 1.4.2 in the source name the development builds before 1.0.0; the 1.1.0 release changes say "1.1.0".
 
 ## Thanks
 
