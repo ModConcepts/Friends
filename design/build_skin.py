@@ -1851,6 +1851,14 @@ def build_expr(skin, els):
     for n, t in enumerate(lines):
         hw_label(d, x + 30, Y + 150 + n * 24, t, th, 12, INK, "lm", 0.6, "Light")
     comps.append(settings_button(skin, x + 30, Y + 330, w3 - 60, 64))
+    # 1.1.0 MIDI OUT: the REPEATER, LFO and FGs out to other MPC tracks (and the CV jacks) through a port named Friends
+    d.line([((x + 20) * S, (Y + 416) * S), ((x + w3 - 20) * S, (Y + 416) * S)], fill=hexc(INK, 60), width=S)
+    hw_label(d, x + 30, Y + 446, "MIDI OUT", th, 13, INK, "lm", 2.0, "Bold")
+    comps.append(toggle(skin, "midiout_on.png", chip(150, 48, "ON", True, "#5BFF8A"), "midiout_off.png",
+                        chip(150, 48, "OFF", False, "#5BFF8A"), x + w3 - 180, Y + 422, "MIDI Out"))
+    for n, t in enumerate(["SEQ 1-4: notes, channels 1-4", "LFO lanes: CC 20-27 \u00b7 FG 1-4: CC 28-31",
+                           "MPC: Preferences > MIDI, Friends: Track on"]):
+        hw_label(d, x + 30, Y + 492 + n * 22, t, th, 11, INK, "lm", 0.5, "Light")
     comps.insert(0, image_entry(skin.image("bg_expr.png", finish(img).convert("RGB")), 0, 0, W, H))
     pk = dest_pickers(skin, [("PRESS TO", "Press To", PRESS_C), ("SLIDE TO", "Slide To", SLIDE_C)], XPICK)
     q = [(30, Y + 80, x - 54, 300)]

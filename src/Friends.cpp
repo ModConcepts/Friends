@@ -41,6 +41,7 @@
 #include <string>
 #include "beads_reverb.h"
 #include "dsp/mpe.h"
+#include "midi_port.h"
 
 namespace {
 
@@ -327,7 +328,7 @@ public:
         kEchoLevel = kFltRoute0 + 4,              // 1.4.1 ECHO LEVEL: the delay's own level (Mix sets dry/wet for delay + reverb)
         kChild3,                                  // 1.4.1 REPEATER Child C (Seq 4)
         kSignShape, kSignSpread,                  // 1.1.0 SIGNS: one shape for the 8 lanes (sine > tri > saw > square), lane phase spread
-        kPressDest, kPressAmt, kSlideDest, kSlideAmt, kRepGate,   // 1.1.0 expression: pressure (MPE press / aftertouch) and slide (MPE slide / CC74)
+        kPressDest, kPressAmt, kSlideDest, kSlideAmt, kRepGate, kMidiOut,   // 1.1.0 expression: pressure (MPE press / aftertouch) and slide (MPE slide / CC74)
         kView0,                                   // display-only values the MPC skin draws
         kViewCell0 = kView0,                      // 4 x 16 REPEATER cells
         kViewRepPos = kViewCell0 + 64,
@@ -510,6 +511,8 @@ public:
         addParam(floatParam("slideamt", "Slide Amt", -100.0f, 100.0f, 40.0f, "%", 0));
         // 1.1.0 REPEATER GATE: how long each note holds, in steps (50% was the fixed length before)
         addParam(floatParam("rgate", "Rep Gate", 5.0f, 400.0f, 50.0f, "%", 0));
+        // 1.1.0 MIDI OUT: REPEATER SEQ 1-4, LFO lanes and FGs out of an ALSA port the MPC lists as "Friends"
+        addParam(boolParam ("midiout", "MIDI Out", false));
         // ---- display-only values for the MPC skin (not automatable)
         for (int o = 1; o <= 4; ++o)
             for (int st = 1; st <= 16; ++st)
@@ -541,6 +544,7 @@ public:
         // Friends' own Press To / Slide To say (below parameter 256, where the skin can set them),
         // so the SDK's Press and Slide are plain on/off switches.
         enableMpe(mpc::MpeOptions());
+        midi_.open("Friends", "MIDI Out");   // the port exists from the start, so a saved MPC setup finds it
 
         for (int d = 0; d < D_COUNT; ++d) destParam_[d] = kDestMap[d];
         for (int o = 0; o < 4; ++o) for (int i = 0; i < 16; ++i) mel_[o][i] = rng_.uni();
@@ -730,6 +734,27 @@ private:
 
     // 1.1.0 expression. MPE on: per-note bend on each oscillator's own note, and the strongest
     // pressure / the newest note's slide. MPE off: channel or poly aftertouch and CC74 do the same.
+    // ---- 1.1.0 MIDI OUT (the MPC ignores a plugin's VST MIDI output, so the notes leave through an ALSA port):
+    // SEQ 1-4 as notes on channels 1-4, LFO lanes 1-8 as CC 20-27 and FG 1-4 as CC 28-31 on channel 1
+    MidiPort midi_;
+    bool midiOn_ = false;
+    int mSeqNote_[4] = {-1, -1, -1, -1}, mSeqGate_[4] = {0, 0, 0, 0};
+    int mCc_[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    int mCcWait_ = 0;
+    // the MPC hands the port's own notes back to this track when its MIDI input is All: drop those echoes,
+    // or each note becomes the next root and the melody climbs to the top
+    long long mClock_ = 0, mOnAt_[4][128] = {}, mOffAt_[4][128] = {};
+    bool midiEcho(const mpc::MidiEvent& ev) const
+    {
+        if (!midiOn_) return false;
+        const int ch = ev.channel();
+        if (ev.isController()) { const int k = ev.controller() - 20; return ch == 0 && k >= 0 && k < 12; }
+        if (ch > 3 || !(ev.isNoteOn() || ev.isNoteOff())) return false;
+        const long long at = ev.isNoteOn() ? mOnAt_[ch][ev.note() & 127] : mOffAt_[ch][ev.note() & 127];
+        return at > 0 && mClock_ - at < (long long)(sr_ * 0.3f);
+    }
+    void midiSeqOff(int o) { if (mSeqNote_[o] >= 0) { midi_.noteOff(o, mSeqNote_[o]); mOffAt_[o][mSeqNote_[o]] = mClock_ + 1; mSeqNote_[o] = -1; } mSeqGate_[o] = 0; }
+    void midiAllOff() { for (int o = 0; o < 4; ++o) midiSeqOff(o); }
     mpc::dsp::MpeInput mpeIn_;
     int heldCh_[16] = {0};
     float chanPress_ = 0.0f, polyPress_[128] = {0}, cc74_ = 64.0f / 127.0f;
@@ -744,6 +769,7 @@ private:
 
     void handleMidi(const mpc::MidiEvent& ev)
     {
+        if (midiEcho(ev)) return;               // MIDI OUT: our own notes, sent back by the MPC
         if (mpeIn_.handle(ev)) return;           // MPE on: per-channel bend, pressure and CC74
         if (ev.isAftertouch()) { chanPress_ = ev.data[1] / 127.0f; return; }
         if (ev.status() == 0xA0) { polyPress_[ev.data[1] & 127] = ev.data[2] / 127.0f; return; }
@@ -1453,6 +1479,17 @@ private:
         }
 
         const int scale = getInt(kScale);
+        if (midiOn_)
+            for (int o = 0; o < 4; ++o)
+                if (fired[o])
+                {
+                    midiSeqOff(o);
+                    const int n = std::max(0, std::min(127, (int)std::lround(root_ + intervalSemis((int)cvSemi_[o], 0, scale))));
+                    midi_.noteOn(o, n, 100);
+                    mOnAt_[o][n] = mClock_ + 1;
+                    mSeqNote_[o] = n;
+                    mSeqGate_[o] = std::max(1, (int)(stepSamples_ * get(kRepGate) * 0.01f));
+                }
         const bool mono = getInt(kPlayMode) == 1;      // 1.4.1 MONO: one note at a time for all oscillators
         bool strike = false, monoTaken = false;
         for (int o = 0; o < 4; ++o)
@@ -1531,6 +1568,7 @@ private:
                 if (!run)
                 {
                     // Stopped: hand the oscillators back to the keys.
+                    midiAllOff();
                     noteGateSamples_ = 0;
                     if (nHeld_ > 0) assignKeys();
                     else { gate_ = false; if (envStage_ == 1 || envStage_ == 2) envStage_ = 3; }
@@ -1542,6 +1580,26 @@ private:
                 if (step != repLastStep_) { repLastStep_ = step; stepRepeater(step); }
             }
             else repLastStep_ = -1;
+        }
+        mClock_ += frames;
+        {
+            const bool on = getBool(kMidiOut);
+            if (on != midiOn_) { if (!on) midiAllOff(); midiOn_ = on; for (int& c : mCc_) c = -1; }
+        }
+        for (int o = 0; o < 4; ++o)
+            if (mSeqGate_[o] > 0 && (mSeqGate_[o] -= frames) <= 0) midiSeqOff(o);
+        if (midiOn_ && (mCcWait_ -= frames) <= 0)
+        {
+            mCcWait_ = (int)(sr_ * 0.004f);      // at most 250 updates a second for each CC
+            const float sh = get(kSignShape) * 0.01f, sp = get(kSignSpread) * 0.01f * 0.125f;
+            for (int k = 0; k < 12; ++k)
+            {
+                float v;
+                if (k < 8) { float ph = (float)signPhase_ + (float)k * sp; ph -= std::floor(ph); v = signWave(ph, sh) * 0.5f + 0.5f; }
+                else v = fg_[k - 8].level;
+                const int c = std::max(0, std::min(127, (int)std::lround(v * 127.0f)));
+                if (c != mCc_[k]) { midi_.cc(0, 20 + k, c); mCc_[k] = c; }
+            }
         }
         if (noteGateSamples_ > 0)
         {

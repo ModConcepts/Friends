@@ -104,6 +104,18 @@ There are four function generators, each drawn with its curve and a moving playh
 
 Press COSC a second time. Both routes start Off, so nothing changes until you pick a destination. **PRESS** (aftertouch, or MPE pressure) and **SLIDE** (CC74, or MPE slide) each go to any destination with a bipolar amount, and the meters show what is coming in. With MPE on (MPE SETTINGS opens the MPC's MPE page for zone, channels and bend range), each note bends on its own and the strongest held note's pressure and the newest note's slide play the routes. With MPE off, channel and poly aftertouch and CC74 play the same routes, so it works with any keyboard. On the MPC's own pads pressure arrives, but pad slide doesn't yet reach VST plugins (an MPC limitation).
 
+### MIDI OUT
+
+The MPC doesn't pass on MIDI that a plugin sends, so Friends opens its own MIDI port, called **Friends**. Switch **MIDI OUT** on (EXPRESSION page, off by default), then on the MPC turn **Track** on for Friends in Preferences → MIDI. Any MIDI or CV track can then use it as its input:
+
+| From | MIDI |
+| --- | --- |
+| REPEATER SEQ 1–4 | Notes on channels 1–4 while the REPEATER plays (GATE sets their length) |
+| LFO lanes 1–8 | CC 20–27 on channel 1 (64 = centre, the raw shape before DEPTH) |
+| FG 1–4 | CC 28–31 on channel 1 |
+
+Point a CV track at it to play your modular from the REPEATER. If Friends' own track takes MIDI from All, it hears its own port too; Friends ignores those echoes.
+
 ### LFO (was SIGNS)
 
 The LFO page has eight lanes at one rate, running free or locked to the MPC. **SHAPE** morphs all eight from sine through triangle and saw to square. **SPREAD** sets how far round the cycle each lane sits from the one before: at 100% the lanes are an eighth of a cycle apart, at 0% they move together. The scope draws the lanes as they are, lane 1 in bold, and the moving line shows where each one is now. LANE and LANE AMT (touch only) set one lane's amount from the module. Each lane goes to any destination with its own amount. The dice **RANDOM** button deals new destinations to the first N lanes (choose 1–8) and leaves the rest as they are.
