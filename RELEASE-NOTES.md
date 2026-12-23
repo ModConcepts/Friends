@@ -1,3 +1,17 @@
+## Friends 1.1.0
+
+**New**
+- **MPE and aftertouch.** A new EXPRESSION page (press COSC twice) sends PRESS and SLIDE to any destination with their own amounts. With MPE on, every note bends on its own (OSC A, OSC B and the sub each follow their own key), and pressure and slide come per note. With MPE off, channel and poly aftertouch and CC74 play the same routes. MPE SETTINGS opens the MPC's MPE page.
+- **SIGNS SHAPE and SPREAD.** SHAPE morphs the eight lanes from sine through triangle and saw to square. SPREAD sets how far apart they run (100% is the old eighth-of-a-cycle spacing). The scope now draws the real shape and spread, lane 1 in bold, with a line that shows where every lane is now. SIGNS bank 1 is now Rate, Depth, Shape, Spread; LANE and LANE AMT stay on screen.
+- **Live rings.** An orange light round a knob shows where modulation (SIGNS, FG, REPEATER, PRESS, SLIDE) is playing it right now.
+- **Browser tile and icon** for the MPC's Sounds browser and Track Edit.
+
+Projects and presets from 1.0.x load as before; the new controls start at their defaults (SHAPE sine, SPREAD 100%, so SIGNS sounds as it did).
+
+Built with MPC Plugin SDK 1.2.
+
+**Install:** unzip, copy the `ModConcepts - VST - Friends` folder into `VST2 Plugins` at the top of the MPC's internal drive, and restart the MPC (Preferences → Enhancements: External Plugin Support on).
+
 ## Friends 1.0.1
 
 **Look**

@@ -300,6 +300,51 @@ def rep_led(w, h, on):
 
 REP_LED = (1040, 6, 218, 46)     # 1.3.1: bigger, easier to hit
 
+# ---- 1.1.0 live rings (as Mates 1.4): an orange light round a knob shows where modulation plays it now
+RING_N = 49          # frame 0: no light (nothing moves the knob); 1..48: the knob's travel (Friends.cpp kViewRing0)
+RING_PAD = 9
+RING_HUE = "#FF5A1F"
+RING_PARAMS = {p["name"][len("View Ring "):] for p in PARAMS
+               if p["name"].startswith("View Ring ") and not p["name"].startswith("View Ring -")}
+
+
+def ring_frame(size, i, img):
+    if i == 0:
+        return
+    full = size + 2 * RING_PAD
+    v = (i - 1) / (RING_N - 2)
+    c = full / 2
+    R = size / 2 + 2
+    ang = math.radians(135 + 270 * v)
+    x, y = c + math.cos(ang) * R, c + math.sin(ang) * R
+    g = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(g).ellipse([(x - 5.5) * S, (y - 5.5) * S, (x + 5.5) * S, (y + 5.5) * S], fill=hexc(RING_HUE, 230))
+    img.alpha_composite(g.filter(ImageFilter.GaussianBlur(4 * S)))
+    d = ImageDraw.Draw(img)
+    for r, col in ((5.2, hexc("#2A1206")), (4.0, hexc(RING_HUE)), (1.8, hexc("#FFE7D6"))):
+        d.ellipse([(x - r) * S, (y - r) * S, (x + r) * S, (y + r) * S], fill=col)
+
+
+def add_rings(skin, comps):
+    """Before every knob of a modulation destination: its ring (under it, so the knob keeps every touch)."""
+    out = []
+    for c in comps:
+        cd = c.get("componentData", {})
+        key = cd.get("name")
+        if str(cd.get("type", "")).startswith("kn_") and key in RING_PARAMS:
+            x, y, w, h = [float(v) for v in c["bounds"]["bounds"].split()]
+            size = int(round(w))
+            full = size + 2 * RING_PAD
+            file = "ring_%d.png" % size
+            if file not in skin.images:
+                skin.image(file, strip(lambda i, img: ring_frame(size, i, img), RING_N, full, full))
+            r = view(skin, file, skin.images[file], RING_N, x - RING_PAD, y - RING_PAD, "View Ring " + key,
+                     "ring " + key)
+            r["bounds"]["additionalInvalidatingHandles"] = list(c["bounds"]["additionalInvalidatingHandles"])
+            out.append(r)
+        out.append(c)
+    return out
+
 
 def tab(skin, name, fn_key, comps, qbounds, sub=0, closed=None, pickers=()):
     """closed: the picker handle that hides the page while a destination picker is open;
@@ -310,7 +355,7 @@ def tab(skin, name, fn_key, comps, qbounds, sub=0, closed=None, pickers=()):
     if closed:
         for c in comps[1:]:
             c["bounds"]["additionalInvalidatingHandles"].append(closed)
-    comps = comps + list(pickers)
+    comps = add_rings(skin, comps) + list(pickers)
     key = skin.define("FRIENDS|%d|%d" % (fn_key, sub), comps, bg=argb(BG))
     skin.tabs.append({"version": 3, "tabName": name, "fnKeyIndex": fn_key, "fnKeySubIndex": sub,
                       "qlinkBoundsData": ["%g %g %g %g" % tuple(round(v) for v in b) for b in qbounds],
@@ -1706,7 +1751,7 @@ def hw_repeater_modules(skin, comps, img):
 
 
 def build_cosc(skin, els):
-    img, d = page_canvas("COSC · OSC A · OSC B · WAVEFOLDER", "", 0, 0)
+    img, d = page_canvas("COSC · OSC A · OSC B · WAVEFOLDER", "", 2, 0)
     comps = []
     hw_osc(skin, comps, img, 22, "OSC A", OSA_C, "Octave A", "FM B>A", "FM Mode", "tune")
     hw_osc(skin, comps, img, 22 + 420, "OSC B", OSB_C, "Octave B", "FM A>B", "FM Mode B", "fine")
@@ -1715,6 +1760,93 @@ def build_cosc(skin, els):
     comps.insert(0, image_entry(skin.image("bg_cosc1.png", bg.convert("RGB")), 0, 0, W, H))
     q = [(22, MOD_Y, 396, MOD_H), (442, MOD_Y, 396, MOD_H), (862, MOD_Y, 396, MOD_H)]
     tab(skin, "COSC", 0, comps, q, 0)
+
+
+# ---- 1.1.0 EXPRESSION: COSC's second page. Press (aftertouch / MPE pressure) and Slide (CC74 / MPE slide)
+# each play a destination; MPE SETTINGS opens the SDK's MPE page (mpe_ui.json), COSC's third page.
+XPICK = "Local/3/xprPick"
+XPICK_CLOSED = "IndexedEnabling/0/3/" + XPICK
+PRESS_C, SLIDE_C = "#FF9F43", "#3DD6C6"
+MPE_SUB, COSC_SUBS = 2, 3
+
+
+def meter_strip(w, h, col, bip):
+    def fr(i, img):
+        v = i / 16
+        d = ImageDraw.Draw(img)
+        rr(d, (0, 0, w, h), h / 2, fill=hexc("#050607"), outline=hexc("#2A2D31"), width=1)
+        a, b = (0.5, v) if bip else (0.0, v)
+        a, b = min(a, b), max(a, b)
+        if b - a > 0.004:
+            rr(d, (3 + (w - 6) * a, 3, 3 + (w - 6) * b, h - 3), (h - 6) / 2, fill=hexc(col))
+        if bip:
+            d.line([(w / 2 * S, 2 * S), (w / 2 * S, (h - 2) * S)], fill=hexc("#FFFFFF", 90), width=S)
+    return strip(fr, 17, w, h)
+
+
+def mpe_lamp_strip(w, h):
+    def fr(i, img):
+        d = ImageDraw.Draw(img)
+        on = i == 1
+        rr(d, (0, 0, w, h), h / 2, fill=hexc("#1E5A2E" if on else "#050607"), outline=hexc("#2A2D31"), width=1)
+        cx, cy = 22, h / 2
+        if on:
+            g = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(g).ellipse([(cx - 9) * S, (cy - 9) * S, (cx + 9) * S, (cy + 9) * S], fill=hexc("#5BFF8A", 200))
+            img.alpha_composite(g.filter(ImageFilter.GaussianBlur(4 * S)))
+        d.ellipse([(cx - 6) * S, (cy - 6) * S, (cx + 6) * S, (cy + 6) * S], fill=hexc("#5BFF8A" if on else "#2A2D31"))
+        text(d, (cx + 18, cy), "MPE ON" if on else "MPE OFF", F("Bold", 15), hexc(CREAM if on else DIM), "lm", 2.0)
+    return strip(fr, 2, w, h)
+
+
+def settings_button(skin, x, y, w, h):
+    """MPE SETTINGS: opens the SDK's MPE settings page (zone, channels, bend range), COSC's next page."""
+    img = canvas(w, h)
+    d = ImageDraw.Draw(img)
+    rr(d, (0.5, 0.5, w - 0.5, h - 0.5), 10, fill=hexc("#22262C"), outline=hexc("#0A0B0D"), width=1.2)
+    text(d, (w / 2, h / 2), "MPE SETTINGS  \u203a", F("SemiBold", 16), hexc(CREAM), "mm", 1.6)
+    f = skin.image("xmpe_settings_%dx%d.png" % (w, h), finish(img))
+    return entry("Button", "MPE settings", {"version": 2, "onImage": f, "offImage": f, "buttonId": MPE_SUB,
+                                            "numButtonsInGroup": COSC_SUBS, "handleName": "Data",
+                                            "gestureBehaviour": "Instant"}, x, y, w, h,
+                 remap={"Data": "CurrentSubTab"})
+
+
+def build_expr(skin, els):
+    th = TH_SILVER
+    img, d = page_canvas("", "", 2, 1)
+    comps = []
+    Y = MOD_Y
+    w = 396
+    for k, (title, src, dest, amt, meter, col, bip) in enumerate([
+            ("PRESS", "AFTERTOUCH \u00b7 MPE PRESSURE", "Press To", "Press Amt", "View Press", PRESS_C, False),
+            ("SLIDE", "CC74 \u00b7 MPE SLIDE", "Slide To", "Slide Amt", "View Slide", SLIDE_C, True)]):
+        x = 22 + k * (w + 24)
+        d = hw_panel(img, x, w, title, th, g_wave)
+        hw_label(d, x + w / 2, Y + 58, src, th, 10, INK, "mm", 2.0, "Light")
+        hw_label(d, x + 20, Y + 94, "TO", th, 10, INK, "ls", 2.0, "Light")
+        qbadge(d, x + w - 34, Y + 89, 1, 2 * k + 1, col)
+        comps += picker_opener(skin, k + 1, x + 18, Y + 104, w - 36, 64, dest, XPICK, 19)
+        silver_knob(skin, comps, img, x + w / 2, Y + 278, 36, amt, col, 1, 2 * k + 2, "AMOUNT", True)
+        d = ImageDraw.Draw(img)
+        hw_label(d, x + 20, Y + 400, "NOW", th, 10, INK, "ls", 2.0, "Light")
+        comps.append(view(skin, "xmeter_%s.png" % title.lower(), meter_strip(w - 40, 26, col, bip), 17, x + 20, Y + 410,
+                          meter, meter + " meter"))
+        hw_label(d, x + w / 2, Y + 470, "SAME ROUTING WITH OR WITHOUT MPE", th, 9, INK, "mm", 1.6, "Light")
+    x = 22 + 2 * (w + 24)
+    w3 = 1258 - x
+    d = hw_panel(img, x, w3, "MPE", th, g_note)
+    comps.append(view(skin, "xmpe_lamp.png", mpe_lamp_strip(w3 - 60, 44), 2, x + 30, Y + 70, "View MPE", "mpe lamp"))
+    lines = ["MPE ON: each note bends, presses", "and slides on its own channel.", "",
+             "MPE OFF: channel and poly aftertouch", "play PRESS, CC74 plays SLIDE.", "",
+             "Zone, channels and bend range:"]
+    for n, t in enumerate(lines):
+        hw_label(d, x + 30, Y + 150 + n * 24, t, th, 12, INK, "lm", 0.6, "Light")
+    comps.append(settings_button(skin, x + 30, Y + 330, w3 - 60, 64))
+    comps.insert(0, image_entry(skin.image("bg_expr.png", finish(img).convert("RGB")), 0, 0, W, H))
+    pk = dest_pickers(skin, [("PRESS TO", "Press To", PRESS_C), ("SLIDE TO", "Slide To", SLIDE_C)], XPICK)
+    q = [(30, Y + 80, x - 54, 300)]
+    tab(skin, "EXPRESSION", 0, comps, q, 1, closed=XPICK_CLOSED, pickers=pk)
 
 
 def build_fltr(skin, els):
@@ -2092,6 +2224,49 @@ def random_button(w, h, on):
     return finish(img)
 
 
+SG_SH, SG_SP, SG_POS = 9, 5, 32     # scope pictures: 9 shapes x 5 spreads (Friends.cpp kViewSignWave); 32 "now" steps
+
+
+def sign_wave(ph, sh):
+    """Friends.cpp signWave(): sine > triangle > saw > square, all rising through zero at phase 0."""
+    ph -= math.floor(ph)
+    si = math.sin(2 * math.pi * ph)
+    tr = 4 * ph if ph < 0.25 else (2 - 4 * ph if ph < 0.75 else 4 * ph - 4)
+    sw = 2 * ((ph + 0.5) % 1.0) - 1
+    sq = 1.0 if ph < 0.5 else -1.0
+    if sh < 1 / 3:
+        a, b, t = si, tr, sh * 3
+    elif sh < 2 / 3:
+        a, b, t = tr, sw, sh * 3 - 1
+    else:
+        a, b, t = sw, sq, min(1.0, sh * 3 - 2)
+    return a + (b - a) * t
+
+
+def signs_scope_strip(w, h):
+    def fr(i, img):
+        sh = (i // SG_SP) / (SG_SH - 1)
+        sp = (i % SG_SP) / (SG_SP - 1) / 8
+        d = ImageDraw.Draw(img)
+        for l in reversed(range(8)):
+            pts = []
+            for k in range(241):
+                t = k / 240
+                pts.append(((8 + (w - 16) * t) * S, (h / 2 - (h / 2 - 12) * sign_wave(t + l * sp, sh)) * S))
+            d.line(pts, fill=hexc(LANE_COLS[l], 255 if l == 0 else 170), width=int((2.8 if l == 0 else 1.4) * S),
+                   joint="curve")
+    return strip(fr, SG_SH * SG_SP, w, h)
+
+
+def signs_now_strip(w, h):
+    def fr(i, img):
+        x = 8 + (w - 16) * (i + 0.5) / SG_POS
+        d = ImageDraw.Draw(img)
+        d.line([(x * S, 6 * S), (x * S, (h - 6) * S)], fill=hexc("#FFFFFF", 150), width=int(1.4 * S))
+        d.polygon([((x - 5) * S, 3 * S), ((x + 5) * S, 3 * S), (x * S, 9 * S)], fill=hexc("#FFFFFF", 220))
+    return strip(fr, SG_POS, w, h)
+
+
 def build_signs(skin, els):
     th = TH_SILVER
     img, d = page_canvas("SIGNS · 8 SINES", "", 0, 0)
@@ -2100,20 +2275,29 @@ def build_signs(skin, els):
     # ---- module 1: the sines and their four controls (1.0.1: silver face, as Mates 1.3.1)
     x, w = 22, 396
     d = hw_panel(img, x, w, "SIGNS", th, g_wave)
-    scope_box(d, x + 20, Y + 50, w - 40, 100, th)
-    for l in range(8):
-        pts = []
-        for k in range(121):
-            t = k / 120
-            yy = Y + 100 - 36 * math.sin(2 * math.pi * (1.5 * t + l / 8))
-            pts.append(((x + 28 + (w - 56) * t) * S, yy * S))
-        d.line(pts, fill=hexc(LANE_COLS[l], 210), width=int(1.6 * S), joint="curve")
+    # 1.1.0: the scope draws the lanes as they are (SHAPE x SPREAD), one cycle wide, lane 1 bold on top;
+    # the "now" line crosses each lane where it is now
+    sx, sy, sw, sh = x + 20, Y + 50, w - 40, 100
+    scope_box(d, sx, sy, sw, sh, th)
+    comps.append(view(skin, "sg_wave_%dx%d.png" % (sw, sh), signs_scope_strip(sw, sh), SG_SH * SG_SP, sx, sy,
+                      "View Signs Wave", "signs scope"))
+    comps.append(view(skin, "sg_now_%dx%d.png" % (sw, sh), signs_now_strip(sw, sh), SG_POS, sx, sy,
+                      "View Signs Pos", "signs now"))
     hw_label(d, x + 120, Y + 180, "SYNC", th, 10, INK, "rs", 2.0, "Light")
     inset(d, x + 126, Y + 160, 152, 38)
     chips_v(skin, comps, "Signs Sync", [("FREE", 0), ("MPC", 1)], x + 132, Y + 164, 140, 30, SIGNS_C)
     for i, (t, p, c, bip) in enumerate([("RATE", "Signs Rate", SIGNS_C, False), ("DEPTH", "Signs Depth", SIGNS_C, False),
-                                        ("LANE", "Lane", CREAM, False), ("LANE AMT", "Lane Amt", CREAM, True)]):
-        silver_knob(skin, comps, img, x + (110, 286)[i % 2], Y + (284, 430)[i // 2], 28, p, c, 1, i + 1, t, bip)
+                                        ("SHAPE", "Signs Shape", SIGNS_C, False), ("SPREAD", "Signs Spread", SIGNS_C, False)]):
+        silver_knob(skin, comps, img, x + (110, 286)[i % 2], Y + (256, 396)[i // 2], 28, p, c, 1, i + 1, t, bip)
+    # LANE and LANE AMT: touch only (the destination cards set the lane too)
+    d = ImageDraw.Draw(img)
+    d.line([((x + 20) * S, (Y + 484) * S), ((x + w - 20) * S, (Y + 484) * S)], fill=hexc(INK, 60), width=S)
+    for i, (t, p, c, bip) in enumerate([("LANE", "Lane", CREAM, False), ("LANE AMT", "Lane Amt", CREAM, True)]):
+        kx = x + (40, 216)[i]
+        hw_knob(skin, comps, img, kx + 22, Y + 524, "dot", 20, p, th, acc=c, bip=bip)
+        d = ImageDraw.Draw(img)
+        hw_label(d, kx + 54, Y + 514, t, th, 10, INK, "lm", 2.0, "Light")
+        comps.append(value_label(skin, kx + 54, Y + 524, 110, 22, p, 14, INK, False))
     # ---- module 2: the 8 destinations and RANDOM
     x2 = x + w + 18
     w2 = 1258 - x2
@@ -2157,7 +2341,7 @@ def build_signs(skin, els):
     comps.insert(0, image_entry(skin.image("bg_signs.png", bg.convert("RGB")), 0, 0, W, H))
     pk = dest_pickers(skin, [("LANE %d" % (i + 1), "Lane %d Dest" % (i + 1), LANE_COLS[i]) for i in range(8)], LPICK)
     cw_ = int(cw)
-    q = [(x, Y + 220, w, MOD_H - 220), (x2 + 14, Y + 66, cw_ + 12, 246), (x2 + 20 + cw_ + 14, Y + 66, cw_ + 12, 246)]
+    q = [(x + 8, Y + 200, w - 16, 278), (x2 + 14, Y + 66, cw_ + 12, 246), (x2 + 20 + cw_ + 14, Y + 66, cw_ + 12, 246)]
     tab(skin, "SIGNS", 5, comps, q, closed=LPICK_CLOSED, pickers=pk)
 
 
@@ -2603,13 +2787,14 @@ def qlinks():
             entry_(1, 1, "RowTopDown", row_map([["Octave A", "Shape A", "Tune A", "FM B>A"],
                                                 ["Octave B", "Shape B", "Fine B", "FM A>B"],
                                                 ["Fold Gain", "Fold Blend", "Fold Shape", "Symmetry"]])),
+            entry_(1, 2, "RowTopDown", row_map([["Press To", "Press Amt", "Slide To", "Slide Amt"]])),
             entry_(2, 1, "RowTopDown", row_map([["Mix A", "Mix B", "Mix Fold", "Mix Sub"],
                                                 ["Cutoff", "Res", "Notch", "Flt Env Depth"],
                                                 ["Flt Attack", "Flt Decay", "Flt Sustain", "Flt Release"],
                                                 ["Attack", "Decay", "Sustain", "Release"]])),
             entry_(3, 1, "RowTopDown", row_map([["Echo Rate", "Repeats", "Color", "uRate"],
                                                 ["Halo", "Echo Level", "Reverb", "Echo Mix"]])),
-            entry_(6, 1, "RowTopDown", row_map([["Signs Rate", "Signs Depth", "Lane", "Lane Amt"],
+            entry_(6, 1, "RowTopDown", row_map([["Signs Rate", "Signs Depth", "Signs Shape", "Signs Spread"],
                                                 ["Lane %d Dest" % i for i in range(1, 5)],
                                                 ["Lane %d Dest" % i for i in range(5, 9)]])),
             entry_(4, 1, "RowTopDown", row_map([["Parent", "Child 1", "Child 2", "Child 3"],
@@ -2627,7 +2812,7 @@ def qlinks():
 def main():
     els = load_layout()
     skin = Skin()
-    for step in (build_cosc, build_fltr, build_echo, build_signs, build_repeater, build_fg, build_route):
+    for step in (build_cosc, build_expr, build_fltr, build_echo, build_signs, build_repeater, build_fg, build_route):
         print(step.__name__, "...", flush=True)
         step(skin, els)
     order = {}

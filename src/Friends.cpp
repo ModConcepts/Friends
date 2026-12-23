@@ -40,6 +40,7 @@
 #include <vector>
 #include <string>
 #include "beads_reverb.h"
+#include "dsp/mpe.h"
 
 namespace {
 
@@ -57,6 +58,19 @@ inline float fsin(float ph)
     if (x > kPi) x -= kTwoPi;
     float y = 1.27323954f * x - 0.405284735f * x * std::fabs(x);
     return 0.225f * (y * std::fabs(y) - y) + y;
+}
+
+// 1.1.0 SIGNS shape: sine > triangle > saw > square (0..1), each crossing zero upwards at phase 0,
+// so the morph never cancels and the lanes stay lined up with the picture.
+inline float signWave(float ph, float sh)
+{
+    const float si = fsin(ph);
+    const float tr = ph < 0.25f ? 4.0f * ph : (ph < 0.75f ? 2.0f - 4.0f * ph : 4.0f * ph - 4.0f);
+    float sw = ph + 0.5f; sw -= std::floor(sw); sw = 2.0f * sw - 1.0f;
+    const float sq = ph < 0.5f ? 1.0f : -1.0f;
+    if (sh < 1.0f / 3.0f) return lerpf(si, tr, sh * 3.0f);
+    if (sh < 2.0f / 3.0f) return lerpf(tr, sw, sh * 3.0f - 1.0f);
+    return lerpf(sw, sq, std::min(1.0f, sh * 3.0f - 2.0f));
 }
 
 inline float polyBlep(float t, float dt)
@@ -312,6 +326,8 @@ public:
         kFltRoute0,                               // 1.4.1 OSC MIX A / B / Fold / Sub: through the filter (on) or straight to the VCA
         kEchoLevel = kFltRoute0 + 4,              // 1.4.1 ECHO LEVEL: the delay's own level (Mix sets dry/wet for delay + reverb)
         kChild3,                                  // 1.4.1 REPEATER Child C (Seq 4)
+        kSignShape, kSignSpread,                  // 1.1.0 SIGNS: one shape for the 8 lanes (sine > tri > saw > square), lane phase spread
+        kPressDest, kPressAmt, kSlideDest, kSlideAmt,   // 1.1.0 expression: pressure (MPE press / aftertouch) and slide (MPE slide / CC74)
         kView0,                                   // display-only values the MPC skin draws
         kViewCell0 = kView0,                      // 4 x 16 REPEATER cells
         kViewRepPos = kViewCell0 + 64,
@@ -321,8 +337,20 @@ public:
         kViewShapeA = kViewFlt0 + 32, kViewShapeB,   // 1.2.0 COSC scopes follow SHAPE
         kViewEnv1, kViewEnv2,                     // 1.2.2 envelope LEDs
         kViewFgLed0, kViewFgLedEnd = kViewFgLed0 + 4,   // 1.2.9 FG EOR / EOC lights
-        kNumParams = kViewFgLedEnd
+        kViewSignWave = kViewFgLedEnd, kViewSignPos,      // 1.1.0 SIGNS scope: shape x spread picture, and where "now" is
+        kViewMpe, kViewPress, kViewSlide,                 // 1.1.0 MPE lamp, press and slide meters
+        kViewRing0,                                       // 1.1.0 live rings: one per modulation destination (D_COUNT)
+        kNumParams = kViewRing0 + D_COUNT
     };
+    // which parameter each modulation destination moves (-1: none of its own)
+    static constexpr int kDestMap[D_COUNT] = {-1, -1, -1, kTuneA, kTuneB, kFoldA, kFoldB, kFmBA, kFmAB,
+                                             kMixA, kMixB, kMixFold, kMixSub, kFoldGain, kSymmetry,
+                                             kCutoff, kRes, kNotch, kFltMix,
+                                             kEchoRate, kRepeats, kColor, kEchoMix, kURate, kHalo,
+                                             kSignRate, kSignDepth, kSpread, kDownUp, kLevel,
+                                             kFineB, kFltEnvAmt, kVcaDepth, kFltAtk, kFltDec, kFltSus, kFltRel,
+                                             kAttack, kDecay, kSustain, kRelease, kKeyTrack, kShapeA, kShapeB,
+                                             kParent, kChild1, kChild2, kRepClock, kReverb};
 
     static mpc::PluginInfo makeInfo()
     {
@@ -330,7 +358,7 @@ public:
         i.name = "Friends";
         i.vendor = "ModConcepts";
         i.uniqueId = MPC_FOURCC('F', 'r', 'n', 'D');
-        i.version = 1001;
+        i.version = 1100;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -474,6 +502,12 @@ public:
         addParam(boolParam ("froutes", "Flt Route Sub", true));
         addParam(floatParam("echolvl", "Echo Level", 0.0f, 100.0f, 100.0f, "%", 0));
         addParam(intParam  ("child3", "Child 3", 0, 15, 0));
+        addParam(floatParam("sgshape", "Signs Shape", 0.0f, 100.0f, 0.0f, "%", 0));
+        addParam(floatParam("sgspread", "Signs Spread", 0.0f, 100.0f, 100.0f, "%", 0));
+        addParam(choiceParam("pressto", "Press To", destChoiceNames(), (int)choiceOf(D_CUTOFF)));
+        addParam(floatParam("pressamt", "Press Amt", -100.0f, 100.0f, 40.0f, "%", 0));
+        addParam(choiceParam("slideto", "Slide To", destChoiceNames(), (int)choiceOf(D_FOLD_GAIN)));
+        addParam(floatParam("slideamt", "Slide Amt", -100.0f, 100.0f, 40.0f, "%", 0));
         // ---- display-only values for the MPC skin (not automatable)
         for (int o = 1; o <= 4; ++o)
             for (int st = 1; st <= 16; ++st)
@@ -488,18 +522,25 @@ public:
         addView("venv1", "View Env 1");
         addView("venv2", "View Env 2");
         for (int g = 1; g <= 4; ++g) addView(keep(num("vfgled", g)), keep(num("View FG", g, " LEDs")));
+        addView("vsgwave", "View Signs Wave");
+        addView("vsgpos", "View Signs Pos");
+        addView("vmpe", "View MPE");
+        addView("vpress", "View Press");
+        addView("vslide", "View Slide");
+        // the map (below) gives each destination its parameter; a ring is named after its knob's parameter
+        {
+            for (int d = 0; d < D_COUNT; ++d)
+                addView(keep("vring" + std::to_string(d)),
+                        keep(kDestMap[d] >= 0 ? "View Ring " + param(kDestMap[d]).name : "View Ring -" + std::to_string(d)));
+        }
 
         if (numParams() != kNumParams) mpc::log("Friends: parameter count mismatch (%d vs %d)", numParams(), (int)kNumParams);
+        // 1.1.0: MPE, last of all (the SDK appends its parameters). Press and Slide go where
+        // Friends' own Press To / Slide To say (below parameter 256, where the skin can set them),
+        // so the SDK's Press and Slide are plain on/off switches.
+        enableMpe(mpc::MpeOptions());
 
-        const int map[D_COUNT] = {-1, -1, -1, kTuneA, kTuneB, kFoldA, kFoldB, kFmBA, kFmAB,
-                                  kMixA, kMixB, kMixFold, kMixSub, kFoldGain, kSymmetry,
-                                  kCutoff, kRes, kNotch, kFltMix,
-                                  kEchoRate, kRepeats, kColor, kEchoMix, kURate, kHalo,
-                                  kSignRate, kSignDepth, kSpread, kDownUp, kLevel,
-                                  kFineB, kFltEnvAmt, kVcaDepth, kFltAtk, kFltDec, kFltSus, kFltRel,
-                                  kAttack, kDecay, kSustain, kRelease, kKeyTrack, kShapeA, kShapeB,
-                                  kParent, kChild1, kChild2, kRepClock, kReverb};
-        for (int d = 0; d < D_COUNT; ++d) destParam_[d] = map[d];
+        for (int d = 0; d < D_COUNT; ++d) destParam_[d] = kDestMap[d];
         for (int o = 0; o < 4; ++o) for (int i = 0; i < 16; ++i) mel_[o][i] = rng_.uni();
 
         initCores();
@@ -634,6 +675,7 @@ public:
     void process(mpc::ProcessContext& ctx) override
     {
         transport_ = ctx.transport;
+        mpeIn_.setSettings(mpe());
         int pos = 0;
         for (int e = 0; e < ctx.numMidiEvents; ++e)
         {
@@ -684,13 +726,32 @@ private:
     int noteGateSamples_ = 0;
     mpc::Transport transport_;
 
+    // 1.1.0 expression. MPE on: per-note bend on each oscillator's own note, and the strongest
+    // pressure / the newest note's slide. MPE off: channel or poly aftertouch and CC74 do the same.
+    mpc::dsp::MpeInput mpeIn_;
+    int heldCh_[16] = {0};
+    float chanPress_ = 0.0f, polyPress_[128] = {0}, cc74_ = 64.0f / 127.0f;
+    float press_ = 0.0f, slide_ = 0.0f;          // smoothed: 0..1, and -1..1 round the centre
+
+    int chOf(float note) const
+    {
+        for (int i = nHeld_ - 1; i >= 0; --i) if ((float)held_[i] == note) return heldCh_[i];
+        return 0;
+    }
+    float noteBend(int ch) const { return mpeIn_.enabled() ? mpeIn_.bendSemitones(ch) : 0.0f; }
+
     void handleMidi(const mpc::MidiEvent& ev)
     {
+        if (mpeIn_.handle(ev)) return;           // MPE on: per-channel bend, pressure and CC74
+        if (ev.isAftertouch()) { chanPress_ = ev.data[1] / 127.0f; return; }
+        if (ev.status() == 0xA0) { polyPress_[ev.data[1] & 127] = ev.data[2] / 127.0f; return; }
+        if (ev.isController() && ev.controller() == 74) { cc74_ = ev.controllerValue() / 127.0f; return; }
         if (ev.isNoteOn())
         {
             const int n = ev.note();
             removeHeld(n);
-            if (nHeld_ < 16) held_[nHeld_++] = n;
+            if (nHeld_ < 16) { heldCh_[nHeld_] = ev.channel(); held_[nHeld_++] = n; }
+            polyPress_[n & 127] = 0.0f;
             vel_ = 0.35f + 0.65f * (ev.velocity() / 127.0f);
             root_ = (float)n;
             if (!notesRouted()) { assignKeys(); gate_ = true; trigEnv(); }
@@ -698,20 +759,21 @@ private:
         else if (ev.isNoteOff())
         {
             removeHeld(ev.note());
+            polyPress_[ev.note() & 127] = 0.0f;
             if (!notesRouted())
             {
                 if (nHeld_ == 0) { gate_ = false; if (envStage_ == 1 || envStage_ == 2) envStage_ = 3; }
                 else assignKeys();
             }
         }
-        else if (ev.isAllNotesOff()) { nHeld_ = 0; gate_ = false; envStage_ = 3; }
+        else if (ev.isAllNotesOff()) { nHeld_ = 0; gate_ = false; envStage_ = 3; chanPress_ = 0.0f; for (auto& v : polyPress_) v = 0.0f; }
         else if (ev.isPitchBend()) bend_ = (float)ev.pitchBend() * (2.0f / 8192.0f);
     }
 
     void removeHeld(int n)
     {
         int j = 0;
-        for (int i = 0; i < nHeld_; ++i) if (held_[i] != n) held_[j++] = held_[i];
+        for (int i = 0; i < nHeld_; ++i) if (held_[i] != n) { heldCh_[j] = heldCh_[i]; held_[j++] = held_[i]; }
         nHeld_ = j;
     }
 
@@ -864,6 +926,10 @@ private:
             yr = 1 - mix + mix * yr; yi = mix * yi;
             const float db = clampf(20.0f * std::log10(std::max(1e-4f, std::hypot(yr, yi))), -42.0f, 18.0f);
             setView(kViewFlt0 + i, std::lround((db + 42.0f) / 60.0f * 24.0f) / 24.0f);
+        }
+        {
+            const int si = (int)std::lround(get(kSignShape) / 100.0f * 8.0f), pi = (int)std::lround(get(kSignSpread) / 100.0f * 4.0f);
+            setView(kViewSignWave, (si * 5 + pi) / 44.0f);
         }
         setView(kViewShapeA, std::lround(clampf(eff(D_SHAPE_A), 0.0f, 100.0f) / 100.0f * 32.0f) / 32.0f);
         setView(kViewShapeB, std::lround(clampf(eff(D_SHAPE_B), 0.0f, 100.0f) / 100.0f * 32.0f) / 32.0f);
@@ -1490,12 +1556,41 @@ private:
         // Gather modulation.
         float m[D_COUNT] = {0};
         const float depth = get(kSignDepth) * 0.01f;
+        const float sgShape = get(kSignShape) * 0.01f, sgSpread = get(kSignSpread) * 0.01f * 0.125f;
         for (int l = 0; l < 8; ++l)
         {
             const int d = destOf(getInt(kLaneDest0 + l));
             if (d == D_OFF || d == D_FLT_MIX) continue;
-            float ph = (float)signPhase_ + (float)l * 0.125f; ph -= std::floor(ph);
-            m[d] += fsin(ph) * depth * get(kLaneAmt0 + l) * 0.01f;
+            float ph = (float)signPhase_ + (float)l * sgSpread; ph -= std::floor(ph);
+            m[d] += signWave(ph, sgShape) * depth * get(kLaneAmt0 + l) * 0.01f;
+        }
+        // 1.1.0 expression: Press To / Slide To
+        {
+            float pr = 0.0f, sl = 0.0f;
+            if (mpeIn_.enabled())
+            {
+                for (int i = 0; i < nHeld_; ++i) pr = std::max(pr, mpeIn_.pressure(heldCh_[i]));
+                pr = std::max(pr, mpeIn_.masterPressure());
+                sl = nHeld_ > 0 ? mpeIn_.slide(heldCh_[nHeld_ - 1]) * 2.0f - 1.0f : 0.0f;
+            }
+            else
+            {
+                pr = chanPress_;
+                for (int i = 0; i < nHeld_; ++i) pr = std::max(pr, polyPress_[held_[i] & 127]);
+                sl = cc74_ * 2.0f - 1.0f;
+            }
+            if (mpeIn_.enabled())
+            {
+                const mpc::MpePerformance perf = mpePerformance();   // the MPE page's Press / Slide switches
+                if (!perf.pressOn) pr = 0.0f;
+                if (!perf.slideOn) sl = 0.0f;
+            }
+            const float k = clampf(dt * 30.0f, 0.0f, 1.0f);   // they arrive as steps
+            press_ += (pr - press_) * k;
+            slide_ += (sl - slide_) * k;
+            const int pd = destOf(getInt(kPressDest)), sd = destOf(getInt(kSlideDest));
+            if (pd != D_OFF && pd != D_FLT_MIX) m[pd] += press_ * get(kPressAmt) * 0.01f;
+            if (sd != D_OFF && sd != D_FLT_MIX) m[sd] += slide_ * get(kSlideAmt) * 0.01f;
         }
         for (int s = 0; s < 4; ++s)
         {
@@ -1533,6 +1628,19 @@ private:
             ledWait_ = (int)(sr_ / 30.0f);       // the LEDs follow the outputs at 30 Hz
             setView(kViewEnv1, std::lround(clampf(fenv_, 0.0f, 1.0f) * 16.0f) / 16.0f);
             setView(kViewEnv2, std::lround(clampf(env_, 0.0f, 1.0f) * 16.0f) / 16.0f);
+            setView(kViewSignPos, std::floor(clampf((float)signPhase_, 0.0f, 0.9999f) * 32.0f) / 31.0f);
+            setView(kViewMpe, mpe().enabled ? 1.0f : 0.0f);
+            setView(kViewPress, std::lround(clampf(press_, 0.0f, 1.0f) * 16.0f) / 16.0f);
+            setView(kViewSlide, std::lround(clampf(slide_ * 0.5f + 0.5f, 0.0f, 1.0f) * 16.0f) / 16.0f);
+            for (int d = 0; d < D_COUNT; ++d)
+            {
+                // live rings: frame 0 while nothing moves the knob, else where it plays now (1..48)
+                const int p = destParam_[d];
+                float f = 0.0f;
+                if (p >= 0 && std::fabs(modNorm_[d]) > 0.002f)
+                    f = (1.0f + std::lround(clampf(getNormalised(p) + modNorm_[d], 0.0f, 1.0f) * 47.0f)) / 48.0f;
+                setView(kViewRing0 + d, f);
+            }
             const int hold = (int)(0.08f * sr_);
             for (int g = 0; g < 4; ++g)
             {
@@ -1705,10 +1813,14 @@ private:
         boardTemp_ += (boardTempT_ - boardTemp_) * 0.0005f;
         const float jit = 0.0002f + 0.004f * dr;         // per-cycle period jitter (fraction)
 
-        float semA = noteA_ + 12.0f * (float)octA + tuneA + bend_ + pitchModA;
-        float semB = noteB_ + 12.0f * (float)octB + tuneB + (syncB ? syncSweep(eff(D_FINE_B)) : eff(D_FINE_B) * 0.01f) + bend_ + pitchModB;
+        const bool keysPlay = !notesRouted();
+        const float bA = keysPlay ? noteBend(chOf(noteA_)) : 0.0f, bB = keysPlay ? noteBend(chOf(noteB_)) : 0.0f;
+        const float bC = keysPlay && cAssigned_ ? noteBend(chOf(noteC_)) : bA;
+        const float mBend = mpeIn_.enabled() ? mpeIn_.masterBend() * 2.0f : bend_;
+        float semA = noteA_ + 12.0f * (float)octA + tuneA + mBend + bA + pitchModA;
+        float semB = noteB_ + 12.0f * (float)octB + tuneB + (syncB ? syncSweep(eff(D_FINE_B)) : eff(D_FINE_B) * 0.01f) + mBend + bB + pitchModB;
         const float fA0 = expoHz(coreA_, semA, driftA_ * 15.0f), fB0 = expoHz(coreB_, semB, driftB_ * 15.0f);
-        const float fSub = cAssigned_ ? mpc::noteToHz(noteC_ + bend_) * subDiv : 0.0f;
+        const float fSub = cAssigned_ ? mpc::noteToHz(noteC_ + mBend + bC) * subDiv : 0.0f;
         const float incSub = clampf(fSub / sr2, 0.0f, 0.45f);
         const int subDivN = getInt(kSubOct) == 0 ? 1 : 2;   // resets per flip-flop toggle
         const float acCoef = 1.0f - std::exp(-kTwoPi * 8.0f / sr2);   // output coupling caps, ~8 Hz
