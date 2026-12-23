@@ -512,7 +512,7 @@ public:
         // 1.1.0 REPEATER GATE: how long each note holds, in steps (50% was the fixed length before)
         addParam(floatParam("rgate", "Rep Gate", 5.0f, 400.0f, 50.0f, "%", 0));
         // 1.1.0 MIDI OUT: REPEATER SEQ 1-4, LFO lanes and FGs out of an ALSA port the MPC lists as "Friends"
-        addParam(boolParam ("midiout", "MIDI Out", false));
+        addParam(boolParam ("midiout", "MIDI Out", true));
         // ---- display-only values for the MPC skin (not automatable)
         for (int o = 1; o <= 4; ++o)
             for (int st = 1; st <= 16; ++st)

@@ -106,7 +106,7 @@ Press COSC a second time. Both routes start Off, so nothing changes until you pi
 
 ### MIDI OUT
 
-The MPC doesn't pass on MIDI that a plugin sends, so Friends opens its own MIDI port, called **Friends**. Switch **MIDI OUT** on (EXPRESSION page, off by default), then on the MPC turn **Track** on for Friends in Preferences → MIDI. Any MIDI or CV track can then use it as its input:
+The MPC doesn't pass on MIDI that a plugin sends, so Friends opens its own MIDI port, called **Friends**. **MIDI OUT** is on by default (switch on the EXPRESSION page). On the MPC turn **Track** on for Friends in Preferences → MIDI. Any MIDI or CV track can then use it as its input:
 
 | From | MIDI |
 | --- | --- |
